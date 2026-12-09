@@ -21,7 +21,7 @@
   .titlebar .qa{letter-spacing:6px;opacity:.9}
   .titlebar .doc{flex:1;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .titlebar .who{opacity:.9;white-space:nowrap}
-  .titlebar .av{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#fff;color:var(--green);font-weight:700;margin-left:6px}
+  .titlebar .av{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#fff;color:var(--green);font-weight:700;margin-left:6px;overflow:hidden}
   /* 리본 */
   .rtabs{display:flex;gap:2px;padding:0 6px;background:#f8f8f8;border-bottom:1px solid #e0e0e0;flex:none;overflow:hidden;white-space:nowrap}
   .rtabs span{padding:6px 10px;color:#333}
@@ -87,6 +87,26 @@
     .ht th{width:52px;padding:5px 6px} .ht td{padding:5px 6px}
     .mc{flex:1;padding:10px 8px}
   }
+ 
+  .grid td img.ci,.titlebar img{vertical-align:middle;image-rendering:pixelated}
+  .grid td img.ci{height:20px;margin:-3px 2px 0 0}
+  .titlebar .av img{height:18px;image-rendering:pixelated;background:#fff}
+  /* 캐릭터 선택 */
+  .cpick{background:#fff;border:1px solid #bdbdbd;box-shadow:0 1px 4px rgba(0,0,0,.18);padding:16px 18px;width:min(640px,100%)}
+  .cph{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;border-bottom:2px solid #111;padding-bottom:8px;margin-bottom:12px}
+  .cph h2{font-size:20px}
+  .cgrid{display:grid;gap:8px}
+  .ccard{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px 6px;background:#fafafa;border:1px solid #d5d5d5;border-radius:0}
+  .ccard:hover{background:#f0f0f0}
+  .ccard.sel{background:#fff;border:2px solid #111;padding:7px 3px 5px;box-shadow:inset 0 0 0 2px #e6e6e6}
+  .ccard .cn{position:absolute;left:6px;top:4px;font-weight:900;font-size:16px;color:#111}
+  .ccard .cname{font-weight:700;font-size:13px;padding-left:14px}
+  .ccard canvas{image-rendering:pixelated}
+  .cfoot{display:flex;align-items:center;gap:10px;margin-top:14px}
+  .pchar{display:flex;align-items:center;gap:10px;border:1px solid #e0e0e0;padding:6px 10px;margin-bottom:12px}
+  .pchar img{image-rendering:pixelated;height:44px}
+  .pchar div{flex:1;line-height:1.3}
+  @media (max-width:760px){ .cpick{padding:12px} .ccard .cname{font-size:12px} .cfoot .mc{flex:1} }
   /* 메모(완료 알림) */
   .note{position:absolute;z-index:5;background:#ffffe1;border:1px solid #8a8a5c;box-shadow:2px 2px 4px rgba(0,0,0,.25);padding:8px 10px;font-size:12px;line-height:1.55;min-width:190px;max-width:280px}
   .note b{font-weight:700}
@@ -268,53 +288,62 @@ function gridHTML(cols, rows, minRows = 60) {
    🗼 탑 오르기 (검은 셀 + 도트 캐릭터)
    ===================================================================== */
 // 직접 그린 회사원 도트 캐릭터 (X = 검은 칸)
-const SPR = {
-  stand: [
-    "..XXXXX..",
-    ".XXXXXXX.",
-    ".X.XXX.X.",
-    ".XXXXXXX.",
-    "..XXXXX..",
-    "...XXX...",
-    ".XXXXXXX.",
-    "X.XX.XX.X",
-    "X.XX.XX.X",
-    "..XXXXX..",
-    "..XX.XX..",
-    "..XX.XX..",
-    ".XXX.XXX.",
-  ],
-  jump: [
-    "X.XXXXX.X",
-    "XXXXXXXXX",
-    ".X.XXX.X.",
-    ".XXXXXXX.",
-    "..XXXXX..",
-    "...XXX...",
-    "..XXXXX..",
-    "..XX.XX..",
-    "..XX.XX..",
-    "..XXXXX..",
-    ".XX...XX.",
-    "XX.....XX",
-    ".........",
-  ],
-  fall: [
-    "..XXXXX..",
-    ".XXXXXXX.",
-    ".X.XXX.X.",
-    ".XXXXXXX.",
-    "X.XXXXX.X",
-    "XX.XXX.XX",
-    "..XXXXX..",
-    "..XX.XX..",
-    "..XX.XX..",
-    "..XXXXX..",
-    "..XX.XX..",
-    ".XX...XX.",
-    ".........",
-  ],
-};
+/* ---------------- 캐릭터: 직접 디자인한 오리지널 동물 도트 (16×16) ----------------
+   o=외곽선 a=기본색 b=보조색 c=포인트 k=검정 w=흰색 p=볼터치 .=투명
+   몸 13줄 + 다리 3줄(서기/점프/내려오기). 게임 화면은 설정에 따라 흑백(위장)으로 바꿔 그림 */
+const LEGS = {"stand": ["....oaabbaao....", "....oao..oao....", "....ooo..ooo...."], "jump": ["..ooaabbbbaaoo..", ".oao........oao.", ".oo..........oo."], "fall": ["...oaabbbbaao...", "...oao....oao...", "...oo......oo..."]};
+const CHARS = [
+  {"id": "bunny", "name": "뽀송", "pal": {"o": "#7a5446", "a": "#fffaf3", "b": "#ffffff", "c": "#e8838b", "k": "#2b1a14", "w": "#ffffff", "p": "#ffb3c1"}, "body": ["....oo....oo....", "...opo....opo...", "...opo....opo...", "...oooooooooo...", "..oaaaaaaaaaao..", ".oaawkaaaawkaao.", ".oaakkaaaakkaao.", ".oaakkaaaakkaao.", ".oappaaccaappao.", "..oaaaaaaaaaao..", "...oooooooooo...", "....oaaaaaao....", "...oaabbbbaao..."]},
+  {"id": "shiba", "name": "댕댕", "pal": {"o": "#6e3d1c", "a": "#f2a14e", "b": "#fff4e1", "c": "#3a2212", "k": "#2a170c", "w": "#ffffff", "p": "#ff9c8c"}, "body": ["..oo........oo..", "..oao......oao..", "..oaao....oaao..", "...oooooooooo...", "..oaaaaaaaaaao..", ".oaawkaaaawkaao.", ".oaakkaaaakkaao.", ".oaakkaaaakkaao.", ".oapbbbccbbbpao.", "..oabbbbbbbbao..", "...oooooooooo...", "....oaaaaaao....", "...oaabbbbaao..."]},
+  {"id": "hammy", "name": "햄찌", "pal": {"o": "#7d4b22", "a": "#f7c27b", "b": "#fff1da", "c": "#c4664a", "k": "#2a170c", "w": "#ffffff", "p": "#ff94a0"}, "body": ["................", "...oo......oo...", "..opao....oapo..", "...oooooooooo...", "..oaaaaaaaaaao..", ".oaawkaaaawkaao.", ".oaakkaaaakkaao.", ".oaakkaaaakkaao.", ".oapppaccapppao.", "..oaaaaaaaaaao..", "...oooooooooo...", "....oaaaaaao....", "...oaabbbbaao..."]},
+  {"id": "panda", "name": "빵빵", "pal": {"o": "#2b2b2b", "a": "#ffffff", "b": "#f2f2f2", "c": "#2b2b2b", "k": "#1a1a1a", "w": "#ffffff", "p": "#ffb6c6"}, "body": ["................", "..ooo......ooo..", "..okko....okko..", "...oooooooooo...", "..oaaaaaaaaaao..", ".oakwkaaaakwkao.", ".oakkkaaaakkkao.", ".oaakkaaaakkaao.", ".oappaakkaappao.", "..oaaaaaaaaaao..", "...oooooooooo...", "....oaaaaaao....", "...okkbbbbkko..."], "legs": {"stand": ["....okbbbbko....", "....oko..oko....", "....ooo..ooo...."], "jump": ["..ookkbbbbkkoo..", ".oko........oko.", ".oo..........oo."], "fall": ["...okkbbbbkko...", "...oko....oko...", "...oo......oo..."]}},
+  {"id": "fox", "name": "콩콩", "pal": {"o": "#7a3410", "a": "#f2843b", "b": "#fff3e6", "c": "#3a1a0a", "k": "#2a1208", "w": "#ffffff", "p": "#ffaa9e"}, "body": ["..o..........o..", "..ok........ko..", "..oao......oao..", "...oooooooooo...", "..oaaaaaaaaaao..", ".oaawkaaaawkaao.", ".oaakkaaaakkaao.", ".oaakkaaaakkaao.", ".oapbbbccbbbpao.", "..oabbbbbbbbao..", "...oooooooooo...", "....oaaaaaao....", "...oaabbbbaao..."]},
+  {"id": "chick", "name": "삐약", "pal": {"o": "#a8730a", "a": "#ffe14d", "b": "#fff2a0", "c": "#ff9a1f", "k": "#3a2a08", "w": "#ffffff", "p": "#ffaf78"}, "body": ["................", ".......oo.......", "......oaao......", "...oooooooooo...", "..oaaaaaaaaaao..", ".oaawkaaaawkaao.", ".oaakkaaaakkaao.", ".oaakkaaaakkaao.", ".oappaccccappao.", "..oaaaaaaaaaao..", "...oooooooooo...", "....oaaaaaao....", "...oaabbbbaao..."], "legs": {"stand": ["....oaabbaao....", "....oco..oco....", "....occo.occo..."], "jump": ["..ooaabbbbaaoo..", ".oco........oco.", ".occ.........cc."], "fall": ["...oaabbbbaao...", "...oco....oco...", "...occ.....occ.."]}},
+  {"id": "piggy", "name": "꿀꿀", "pal": {"o": "#b0566b", "a": "#ffc3cf", "b": "#ffe2e9", "c": "#ff96ad", "k": "#3a1a22", "w": "#ffffff", "p": "#ff8aa6"}, "body": ["................", "..oo........oo..", "..opo......opo..", "...oooooooooo...", "..oaaaaaaaaaao..", ".oaawkaaaawkaao.", ".oaakkaaaakkaao.", ".oaakkaaaakkaao.", ".oappcckkccappao", "..oaaccccccaao..", "...oooooooooo...", "....oaaaaaao....", "...oaabbbbaao..."]},
+  {"id": "koala", "name": "코코", "pal": {"o": "#4a4a56", "a": "#b9bccb", "b": "#eceef4", "c": "#2b2b33", "k": "#1e1e24", "w": "#ffffff", "p": "#ffb3c3"}, "body": [".ooo........ooo.", "obbbo......obbbo", "obbao......oabbo", "...oooooooooo...", "..oaaaaaaaaaao..", ".oaawkaaaawkaao.", ".oaakkaaaakkaao.", ".oakkakkkkakkao.", ".oappakkkkappao.", "..oaaaaaaaaaao..", "...oooooooooo...", "....oaaaaaao....", "...oaabbbbaao..."]},
+  {"id": "otter", "name": "달달", "pal": {"o": "#4a2c18", "a": "#a86a3a", "b": "#f1dab6", "c": "#2a1a10", "k": "#22140a", "w": "#ffffff", "p": "#ff9f8f"}, "body": ["................", "...oo......oo...", "..oao......oao..", "...oooooooooo...", "..oaaaaaaaaaao..", ".oaawkaaaawkaao.", ".oaakkaaaakkaao.", ".oaakkaaaakkaao.", ".oapbbbccbbbpao.", "..oabbbbbbbbao..", "...oooooooooo...", "....oaaaaaao....", "...oaabbbbaao..."]},
+  {"id": "squirrel", "name": "도토리", "pal": {"o": "#6a3a1a", "a": "#c97b3b", "b": "#f6dcb0", "c": "#3a2010", "k": "#2a160a", "w": "#ffffff", "p": "#ff9c8a"}, "body": ["...o........o...", "..oao......oao..", "..oaao....oaao..", "...oooooooooo...", "..oaaaaaaaaaao..", ".oaawkaaaawkaao.", ".oaakkaaaakkaao.", ".oaakkaaaakkaao.", ".oapbbbccbbbpao.", "..oabbbbbbbbao..", "...oooooooooo.oo", "....oaaaaaao.oao", "...oaabbbbaaoabo"]},
+  {"id": "sheep", "name": "몽실", "pal": {"o": "#6b5a4a", "a": "#f6dfc4", "b": "#ffffff", "c": "#c0857a", "k": "#2a1d14", "w": "#ffffff", "p": "#ffafbd"}, "body": ["....oo.oo.oo....", "..oobbobbobboo..", ".obbbbbbbbbbbbo.", "obbbbbbbbbbbbbbo", "obboaaaaaaaaobbo", "obbaaaaaaaaaabbo", ".oaakkaaaakkaao.", ".oaakkaaaakkaao.", ".oappaaccaappao.", "..oaaaaaaaaaao..", "...oooooooooo...", "....oaaaaaao....", "...oaabbbbaao..."]},
+  {"id": "hedgie", "name": "밤송이", "pal": {"o": "#4a3020", "a": "#f6ddc2", "b": "#8a5a36", "c": "#2a1a10", "k": "#22140a", "w": "#ffffff", "p": "#ffa79a"}, "body": ["..o.o.o.o.o.o...", ".obobobobobobo..", "obbbbbbbbbbbbbo.", "obbbbbbbbbbbbbbo", "obbaaaaaaaaaabbo", ".obaaaaaaaaaabo.", ".oaakkaaaakkaao.", ".oaakkaaaakkaao.", ".oappaaccaappao.", "..oaaaaaaaaaao..", "...oooooooooo...", "....oaaaaaao....", "...oaabbbbaao..."]}
+];
+const DEF_CHAR = "bunny";
+const charById = id => CHARS.find(c => c.id === id) || charById(DEF_CHAR);
+const validChar = id => CHARS.some(c => c.id === id);
+const frameCache = {};
+function charFrames(id) {          // { stand, jump, fall } 각각 16줄
+  if (frameCache[id]) return frameCache[id];
+  const c = charById(id), L = c.legs || LEGS;
+  return frameCache[id] = { stand: [...c.body, ...L.stand], jump: [...c.body, ...L.jump], fall: [...c.body, ...L.fall] };
+}
+let colorMode = store.get("xlarc-color") === "1";   // false = 흑백(위장), true = 컬러
+const monoCache = {};
+function palOf(id, color = colorMode) {
+  const pal = charById(id).pal; if (color) return pal;
+  if (monoCache[id]) return monoCache[id];
+  const m = {};
+  for (const [k, hex] of Object.entries(pal)) {
+    if (k === "o" || k === "k") { m[k] = "#000"; continue; }
+    const n = parseInt(hex.slice(1), 16), y = .299 * (n >> 16) + .587 * (n >> 8 & 255) + .114 * (n & 255);
+    const v = y < 110 ? 0 : Math.max(110, Math.min(255, Math.round(120 + (y - 110) / 145 * 135)));
+    m[k] = `rgb(${v},${v},${v})`;
+  }
+  return monoCache[id] = m;
+}
+function drawPixels(g, rows, x0, y0, P, pal) {   // (x0, y0) = 왼쪽 위
+  for (let r = 0; r < rows.length; r++) for (let c = 0; c < rows[r].length; c++) {
+    const col = pal[rows[r][c]]; if (col) { g.fillStyle = col; g.fillRect(x0 + c * P, y0 + r * P, P, P); }
+  }
+}
+const iconCache = {};
+function charIcon(id, P = 2, color = colorMode) {      // 순위표 등에 쓰는 작은 그림
+  if (!validChar(id)) id = DEF_CHAR;
+  const k = id + P + color; if (iconCache[k]) return iconCache[k];
+  const cv = document.createElement("canvas"), f = charFrames(id).stand;
+  cv.width = 16 * P; cv.height = 16 * P; drawPixels(cv.getContext("2d"), f, 0, 0, P, palOf(id, color));
+  return iconCache[k] = cv.toDataURL();
+}
+let myChar = validChar(store.get("xlarc-char")) ? store.get("xlarc-char") : null;
+ 
 function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 function makeSides(seed, n) {
   const r = mulberry32(seed >>> 0), out = []; let last = -1, run = 0;
@@ -369,9 +398,9 @@ function drawPosterArt(cv, scale) {
   const steps = [[TX - 16, 136, 16], [TX + TW, 124, 16], [TX - 16, 112, 16], [TX + TW, 100, 16], [TX - 16, 88, 16], [TX + TW, 76, 16], [TX - 16, 64, 16]];
   steps.forEach(([x, y, w]) => plank(x, y, w));
   // 캐릭터 (점프 중) + 움직임 선
-  const SP = ["X.XXXXX.X", "XXXXXXXXX", ".X.XXX.X.", ".XXXXXXX.", "..XXXXX..", "...XXX...", "..XXXXX..", "..XX.XX..", "..XX.XX..", "..XXXXX..", ".XX...XX.", "XX.....XX"];
-  const cx = TX + TW + 3, cy = 84;
-  SP.forEach((row, r) => [...row].forEach((ch, c) => { if (ch === "X") px(cx + c, cy + r, "#111"); }));
+  const SP = charFrames(myChar || DEF_CHAR).jump, SPAL = palOf(myChar || DEF_CHAR);
+  const cx = TX + TW + 2, cy = 82;
+  SP.forEach((row, r) => [...row].forEach((ch, c) => { const col = SPAL[ch]; if (col) px(cx + c, cy + r, col); }));
   g.fillStyle = "#9a9a9a"; g.fillRect(cx - 5, cy + 4, 3, 1); g.fillRect(cx - 7, cy + 7, 4, 1); g.fillRect(cx - 4, cy + 10, 2, 1);
   // 제목 (블록 글자)
   const title = (text, y, size, fill, edge) => {
@@ -429,7 +458,7 @@ function towerGame(ctx) {
     const mobile = w < 560;
     HW = mobile ? 30 : 36; RH = mobile ? 20 : 22; CH = RH;
     CW = mobile ? Math.max(38, Math.floor((w - HW) / 8.3)) : 72;
-    P = Math.max(2, Math.round(RH / 7.5));
+    P = mobile ? 2 : 3;
   }
   // 점프 위치 계산: 포물선(가로는 일정 속도, 세로는 중력) — 마리오처럼 솟았다가 내려앉기
   function curPos(now) {
@@ -666,10 +695,10 @@ function towerGame(ctx) {
       const k = ((now - st.finishedAt) % 700) / 700;
       oy = -Math.abs(Math.sin(k * Math.PI)) * RH * .5; frame = k < .5 ? "jump" : "stand";
     }
-    const rows = SPR[frame], w = rows[0].length, h = rows.length;
+    const rows = charFrames(myChar || DEF_CHAR)[frame], w = rows[0].length, h = rows.length;
     const cx = pos.x + ox, fy = top + pos.y - cam + oy;
     g.save(); g.translate(Math.round(cx), Math.round(fy)); g.scale(sx, sy); g.fillStyle = "#000";
-    for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) if (rows[r][c] === "X") g.fillRect((c - w / 2) * P, (r - h) * P, P, P);
+    drawPixels(g, rows, -w / 2 * P, -h * P, P, palOf(myChar || DEF_CHAR));
     g.restore();
     if (now < st.stunUntil) {
       g.fillStyle = "#000"; g.font = `bold ${RH}px sans-serif`; g.textAlign = "center";
@@ -726,6 +755,7 @@ function go(t) {
   if (t === "tower" && !myName) { askName(() => go("tower")); return; }
   if (game) { game.unmount(); game = null; }
   if (posterKey) { removeEventListener("keydown", posterKey); posterKey = null; }
+  pickerOff?.();
   if (tab !== "boss") prevTab = tab;
   tab = t; renderTabs(); setRight("");
   $("formula").textContent = ""; $("namebox").textContent = "A1";
@@ -753,6 +783,7 @@ function renderPoster() {
           <tr><th>숨기기</th><td><kbd>Esc</kbd>를 누르면 바로 평범한 실적 표로 바뀌어요 (진행 중인 판은 취소)</td></tr>
         </table>
         <div class="mystat">${mine ? `내 최고 <b>${sec(mine.best)}초</b> · 전체 <b>${myRank}위</b> / ${r.length}명` : "아직 내 기록이 없어요"}${r[0] ? ` &nbsp;|&nbsp; 1위 <b>${sec(r[0].best)}초</b> (${esc(r[0].name)})` : ""}</div>
+        <div class="pchar"><img src="${charIcon(myChar || DEF_CHAR, 3)}" alt=""><div><span class="m">내 캐릭터</span><br><b>${esc(charById(myChar || DEF_CHAR).name)}</b></div><button id="pchar">캐릭터 변경</button></div>
         <div class="pbtns"><button class="mc" id="pstart">시작하기</button><button class="mc gray" id="prank">순위 보기</button></div>
         <p class="m">${TOUCH ? "" : "Enter 또는 Space 키로도 시작할 수 있어요"}</p>
       </div>
@@ -761,6 +792,7 @@ function renderPoster() {
   drawPosterArt(cv, small ? 2 : 3);
   $("pstart").onclick = startTower;
   $("prank").onclick = () => go("rank");
+  $("pchar").onclick = () => { removeEventListener("keydown", posterKey); posterKey = null; showCharPicker(() => go("tower")); };
   posterKey = e => { if ((e.code === "Enter" || e.code === "Space") && !document.querySelector(".dlgbg")) { e.preventDefault(); startTower(); } };
   addEventListener("keydown", posterKey);
 }
@@ -795,6 +827,8 @@ function renderList() {
     [{ v: "(추가 예정)", c: "mute" }, { v: "", c: "mute" }],
     [],
     [{ v: "담당자(닉네임)", c: "h" }, { v: myName || "(미입력)", c: myName ? "b" : "mute" }, { html: `<button data-a="name">변경</button>`, c: "btn" }],
+    [{ v: "캐릭터", c: "h" }, { html: myChar ? `<img class="ci" src="${charIcon(myChar, 2, true)}" alt=""> <b>${esc(charById(myChar).name)}</b>` : "(미선택)", c: myChar ? "" : "mute" }, { html: `<button data-a="char">변경</button>`, c: "btn" }],
+    [{ v: "캐릭터 색상", c: "h" }, { v: colorMode ? "컬러 (게임·순위표에 색 표시)" : "흑백 (회사 위장용 · 게임·순위표를 검정/회색으로)" }, { html: `<button data-a="color">${colorMode ? "흑백으로" : "컬러로"}</button>`, c: "btn" }],
     [],
     [{ v: "기록 기준", c: "h" }, { v: `탑 ${TOWER_FLOORS}층 도달 시간 · 낮을수록 좋음 · 개인 최고 기록만 반영` }],
   ];
@@ -807,7 +841,7 @@ function renderRank() {
   const top = r.slice(0, 100);
   const row = (x, i) => {
     const m = x.k === DB.uid ? " me" : "";
-    return [{ v: i + 1, c: "r" + m }, { v: x.name, c: m.trim() + (i < 3 ? " b" : "") }, { v: sec(x.best), c: "r" + m }, { v: dateStr(x.at), c: "c" + m }, { v: x.k === DB.uid ? "◀ 나" : "", c: "b" + m }];
+    return [{ v: i + 1, c: "r" + m }, { html: `<img class="ci" src="${charIcon(x.ch)}" alt=""> ${esc(x.name)}`, c: m.trim() + (i < 3 ? " b" : "") }, { v: sec(x.best), c: "r" + m }, { v: dateStr(x.at), c: "c" + m }, { v: x.k === DB.uid ? "◀ 나" : "", c: "b" + m }];
   };
   const rows = [
     [{ v: "탑 오르기 순위", c: "t", span: 2 }, { v: `${TOWER_FLOORS}층 · 단위: 초`, c: "mute", span: 3 }],
@@ -844,7 +878,75 @@ $("sheet").addEventListener("click", e => {
   const a = e.target.closest("[data-a]")?.dataset.a; if (!a) return;
   if (a.startsWith("open:")) go(GAMES.find(g => g.id === a.slice(5)).tab === "진행현황" ? "tower" : "list");
   else if (a === "name") askName(() => go(tab));
+  else if (a === "char") showCharPicker(() => go(tab));
+  else if (a === "color") { colorMode = !colorMode; store.set("xlarc-color", colorMode ? "1" : "0"); renderWho(); go(tab); toast(colorMode ? "캐릭터를 컬러로 표시해요" : "캐릭터를 흑백으로 표시해요 (위장 모드)"); }
 });
+ 
+ 
+/* ---------------- 캐릭터 선택 화면 ---------------- */
+let pickerOff = null;
+function showCharPicker(onDone, first) {
+  pickerOff?.();
+  let cur = myChar || DEF_CHAR;
+  const sheet = $("sheet"), small = sheet.clientWidth < 560, P = small ? 4 : 5, cols = small ? 3 : 4;
+  setStatus("캐릭터 선택"); $("namebox").textContent = "B2"; $("formula").textContent = "";
+  sheet.innerHTML = gridHTML([72, 72, 72, 72, 72, 72, 72], [], 60) + `
+    <div class="pwrap"><div class="pin"><div class="cpick">
+      <div class="cph"><h2>캐릭터 선택</h2><span class="m">${first ? "게임에서 쓸 캐릭터를 골라 주세요 · " : ""}${small ? "눌러서 고르고 [확인]" : "클릭 또는 숫자 키(1~0) · 방향키 이동 · Enter 확인"}</span></div>
+      <div class="cgrid" style="grid-template-columns:repeat(${cols},1fr)">${CHARS.map((c, i) => `
+        <button class="ccard ${c.id === cur ? "sel" : ""}" data-c="${c.id}"><span class="cn">${i + 1}</span><span class="cname">${esc(c.name)}</span>
+          <canvas width="${16 * P}" height="${17 * P}" data-cv="${c.id}"></canvas></button>`).join("")}</div>
+      <div class="cfoot"><span class="m" id="cnow"></span><div style="flex:1"></div>${first ? "" : `<button class="mc gray" id="cback">취소</button>`}<button class="mc" id="cok">확인</button></div>
+    </div></div></div>`;
+  const cvs = [...sheet.querySelectorAll("canvas[data-cv]")];
+  const pick = id => { cur = id; sheet.querySelectorAll(".ccard").forEach(b => b.classList.toggle("sel", b.dataset.c === id)); $("cnow").innerHTML = `선택: <b>${esc(charById(id).name)}</b>`; };
+  pick(cur);
+  let raf = 0;
+  const tick = now => {
+    raf = requestAnimationFrame(tick);
+    for (const cv of cvs) {
+      const id = cv.dataset.cv, sel = id === cur, g = cv.getContext("2d");
+      g.clearRect(0, 0, cv.width, cv.height);
+      const t = (now % 900) / 900, up = sel ? Math.round(Math.sin(t * Math.PI) * P * 1.6) : 0;
+      const f = charFrames(id)[sel ? (t < .5 ? "jump" : "fall") : "stand"];
+      g.fillStyle = "rgba(0,0,0,.13)"; g.fillRect(P * 4 + up / 2, 16.2 * P, P * 8 - up, P * .6);
+      drawPixels(g, f, 0, P * .6 - up, P, palOf(id, true));
+    }
+  };
+  raf = requestAnimationFrame(tick);
+  const done = ok => {
+    off();
+    if (ok) {
+      myChar = cur; store.set("xlarc-char", cur);
+      if (myRec() && myRec().ch !== cur) DB.update(`arcade/tower/${DB.uid}`, { ch: cur });
+      renderWho(); toast(`캐릭터: ${charById(cur).name}`);
+    }
+    onDone?.();
+  };
+  const onKey = e => {
+    if (document.querySelector(".dlgbg")) return;
+    const i = CHARS.findIndex(c => c.id === cur);
+    if (/^Digit[0-9]$/.test(e.code)) { const n = e.code === "Digit0" ? 9 : +e.code.slice(5) - 1; if (CHARS[n]) pick(CHARS[n].id); }
+    else if (e.code === "ArrowRight") pick(CHARS[(i + 1) % CHARS.length].id);
+    else if (e.code === "ArrowLeft") pick(CHARS[(i - 1 + CHARS.length) % CHARS.length].id);
+    else if (e.code === "ArrowDown") pick(CHARS[Math.min(CHARS.length - 1, i + cols)].id);
+    else if (e.code === "ArrowUp") pick(CHARS[Math.max(0, i - cols)].id);
+    else if (e.code === "Enter") { e.preventDefault(); done(true); return; }
+    else return;
+    e.preventDefault();
+  };
+  addEventListener("keydown", onKey);
+  const off = () => { cancelAnimationFrame(raf); removeEventListener("keydown", onKey); pickerOff = null; };
+  pickerOff = off;
+  sheet.querySelector(".cgrid").onclick = e => { const b = e.target.closest("[data-c]"); if (!b) return; if (b.dataset.c === cur && e.detail === 2) done(true); else pick(b.dataset.c); };
+  sheet.querySelector(".cgrid").ondblclick = e => { const b = e.target.closest("[data-c]"); if (b) { pick(b.dataset.c); done(true); } };
+  $("cok").onclick = () => done(true);
+  if ($("cback")) $("cback").onclick = () => done(false);
+}
+function renderWho() {
+  if (!myName) return;
+  $("who").innerHTML = `${esc(myName)}<span class="av">${myChar ? `<img src="${charIcon(myChar, 1)}" alt="">` : esc(myName[0])}</span>`;
+}
  
 function askName(after) {
   dialog({
@@ -852,7 +954,7 @@ function askName(after) {
     onOk: async bg => {
       const v = bg.querySelector("#nm").value.trim().slice(0, 12);
       if (!v) { bg.querySelector("#dlgerr").textContent = "닉네임을 입력하세요."; return false; }
-      myName = v; store.set("xlarc-name", v); $("who").innerHTML = `${esc(v)}<span class="av">${esc(v[0])}</span>`;
+      myName = v; store.set("xlarc-name", v); renderWho();
       if (myRec() && myRec().name !== v) await DB.update(`arcade/tower/${DB.uid}`, { name: v });
       after?.();
     },
@@ -865,7 +967,7 @@ async function submitTower(ms) {
   const better = prev == null || ms < prev;
   let extra = better ? (prev == null ? "<b>첫 기록 등록</b>" : `<b>신기록!</b> (이전 ${sec(prev)}초)`) : `내 최고 ${sec(prev)}초`;
   if (better) {
-    try { await DB.set(`arcade/tower/${DB.uid}`, { uid: DB.uid, name: myName, best: ms, at: DB.now() }); }
+    try { await DB.set(`arcade/tower/${DB.uid}`, { uid: DB.uid, name: myName, best: ms, at: DB.now(), ch: myChar || DEF_CHAR }); }
     catch (e) { extra = "기록 저장 실패"; }
     const r = ranked(), i = r.findIndex(x => x.k === DB.uid);
     if (i >= 0) extra += `<br>전체 <b>${i + 1}위</b> / ${r.length}명`;
@@ -919,7 +1021,7 @@ catch (err) {
   throw err;
 }
 if (DB.mode === "local") document.body.insertAdjacentHTML("beforeend", `<div class="banner">로컬 테스트 모드 — Firebase 설정값을 넣으면 기록이 공유됩니다</div>`);
-if (myName) $("who").innerHTML = `${esc(myName)}<span class="av">${esc(myName[0])}</span>`;
+renderWho();
 if (IS_ADMIN) adminPage();
 else {
   DB.on("arcade/tower", v => {
@@ -927,7 +1029,8 @@ else {
     if (tab === "list") renderList(); else if (tab === "rank") renderRank();
   });
   go("list");
-  if (!myName) askName(() => go("list"));
+  if (!myName) askName(() => { if (!myChar) showCharPicker(() => go("list"), true); else go("list"); });
+  else if (!myChar) showCharPicker(() => go("list"), true);
 }
 </script>
 </body>
