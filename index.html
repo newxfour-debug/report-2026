@@ -1,0 +1,722 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>2026_업무현황_집계.xlsx</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='2' fill='%23217346'/%3E%3Cpath d='M3 4h10M3 8h10M3 12h10M6 2v12M10 2v12' stroke='%23fff' stroke-width='1'/%3E%3C/svg%3E">
+<style>
+  :root{--green:#217346;--green2:#185c37;--line:#e1e1e1;--hdr:#f3f3f3;--hdrline:#d4d4d4;--sel:#d2d2d2;--ink:#000;--mute:#666}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{background:#fff;color:var(--ink);overflow:hidden;font:12px/1.3 "Malgun Gothic","맑은 고딕","Apple SD Gothic Neo","Noto Sans KR",sans-serif;-webkit-tap-highlight-color:transparent}
+  button{font:inherit;cursor:pointer;border:1px solid #c8c8c8;background:#fff;border-radius:2px;padding:3px 10px;color:#222}
+  button:hover{background:#f0f0f0}
+  button.pri{background:var(--green);border-color:var(--green2);color:#fff}
+  input{font:inherit;border:1px solid #c8c8c8;border-radius:2px;padding:4px 6px;outline:none}
+  input:focus{border-color:var(--green)}
+  #xl{height:100%;display:flex;flex-direction:column}
+  /* 제목 표시줄 */
+  .titlebar{height:32px;background:var(--green);color:#fff;display:flex;align-items:center;gap:12px;padding:0 10px;flex:none;font-size:12px}
+  .titlebar .qa{letter-spacing:6px;opacity:.9}
+  .titlebar .doc{flex:1;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .titlebar .who{opacity:.9;white-space:nowrap}
+  .titlebar .av{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#fff;color:var(--green);font-weight:700;margin-left:6px}
+  /* 리본 */
+  .rtabs{display:flex;gap:2px;padding:0 6px;background:#f8f8f8;border-bottom:1px solid #e0e0e0;flex:none;overflow:hidden;white-space:nowrap}
+  .rtabs span{padding:6px 10px;color:#333}
+  .rtabs span.on{color:var(--green);font-weight:700;box-shadow:inset 0 -3px 0 var(--green)}
+  .ribbon{height:78px;display:flex;align-items:stretch;background:#f8f8f8;border-bottom:1px solid #d8d8d8;flex:none;overflow:hidden;padding:4px 4px 0}
+  .rg{display:flex;flex-direction:column;border-right:1px solid #dcdcdc;padding:0 8px;flex:none}
+  .rg .items{flex:1;display:flex;align-items:center;gap:4px}
+  .rg .lbl{text-align:center;color:#666;font-size:11px;padding:1px 0 3px}
+  .ri{display:flex;flex-direction:column;align-items:center;gap:2px;color:#333;font-size:11px;padding:2px 4px;border-radius:2px}
+  .ri b{font-size:18px;font-weight:400;line-height:1}
+  .ri.sm{flex-direction:row;font-size:12px;gap:3px}
+  .ri.sm b{font-size:13px}
+  .rcol{display:flex;flex-direction:column;gap:3px}
+  /* 수식 입력줄 */
+  .fbar{height:28px;display:flex;align-items:center;border-bottom:1px solid #d8d8d8;flex:none;background:#fff}
+  .namebox{width:86px;height:22px;margin:0 4px;border:1px solid #c8c8c8;display:flex;align-items:center;padding:0 6px;font-size:12px}
+  .fx{color:#666;padding:0 10px;border-left:1px solid #e0e0e0;border-right:1px solid #e0e0e0;font-style:italic;font-family:serif;font-size:13px}
+  .formula{flex:1;padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+  /* 시트 영역 */
+  .sheet{flex:1;position:relative;min-height:0;background:#fff;overflow:hidden}
+  .sheet canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+  .grid{position:absolute;inset:0;overflow:auto;background:#fff}
+  .grid table{border-collapse:collapse;table-layout:fixed}
+  .grid th{background:var(--hdr);color:#444;font-weight:400;border:1px solid var(--hdrline);height:21px;padding:0;text-align:center;position:sticky;top:0;z-index:2}
+  .grid tbody th{position:sticky;left:0;z-index:1;width:36px}
+  .grid thead th.corner{left:0;z-index:3}
+  .grid td{border:1px solid var(--line);height:21px;padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .grid td.b{font-weight:700} .grid td.r{text-align:right;font-variant-numeric:tabular-nums} .grid td.c{text-align:center}
+  .grid td.t{font-weight:700;font-size:14px}
+  .grid td.h{background:#f2f2f2;font-weight:700;border-bottom:1px solid #8c8c8c}
+  .grid td.me{background:#e2efda}
+  .grid td.mute{color:#888}
+  .grid td.lnk{color:#0563c1;text-decoration:underline;cursor:pointer}
+  .grid td.btn{padding:1px 3px} .grid td.btn button{padding:0 8px;height:18px;font-size:11px}
+  .grid td.selc{outline:2px solid var(--green);outline-offset:-2px}
+  /* 메모(완료 알림) */
+  .note{position:absolute;z-index:5;background:#ffffe1;border:1px solid #8a8a5c;box-shadow:2px 2px 4px rgba(0,0,0,.25);padding:8px 10px;font-size:12px;line-height:1.55;min-width:190px;max-width:280px}
+  .note b{font-weight:700}
+  .note::before{content:"";position:absolute;left:-7px;top:8px;border:6px solid transparent;border-right-color:#8a8a5c;border-left:0}
+  .note .who{color:#555;font-weight:700;margin-bottom:2px}
+  /* 시트 탭 */
+  .tabs{height:28px;display:flex;align-items:stretch;background:#f3f3f3;border-top:1px solid #d0d0d0;flex:none;overflow-x:auto;white-space:nowrap}
+  .tabs .nav{color:#999;padding:0 8px;display:flex;align-items:center;letter-spacing:4px}
+  .tabs button{border:0;border-right:1px solid #d6d6d6;border-radius:0;background:transparent;padding:0 14px;color:#333}
+  .tabs button.on{background:#fff;color:var(--green);font-weight:700;box-shadow:inset 0 -3px 0 var(--green)}
+  .tabs .plus{color:#777;padding:0 12px;display:flex;align-items:center;font-size:16px}
+  /* 상태 표시줄 */
+  .status{height:24px;display:flex;align-items:center;gap:14px;padding:0 10px;background:#f3f3f3;border-top:1px solid #dcdcdc;color:#444;flex:none;white-space:nowrap;overflow:hidden;font-size:11px}
+  .status .sp{flex:1}
+  .status .zoom{color:#666}
+  /* 대화상자 */
+  .dlgbg{position:fixed;inset:0;background:rgba(0,0,0,.18);display:grid;place-items:center;z-index:50}
+  .dlg{background:#fff;border:1px solid #9a9a9a;box-shadow:0 6px 24px rgba(0,0,0,.25);width:min(340px,92vw)}
+  .dlg .dt{display:flex;align-items:center;padding:8px 10px;border-bottom:1px solid #e3e3e3;font-weight:700}
+  .dlg .dt span{flex:1}
+  .dlg .db{padding:14px 12px;display:flex;flex-direction:column;gap:8px}
+  .dlg .db input{width:100%}
+  .dlg .db .err{color:#c00;min-height:16px}
+  .dlg .df{display:flex;justify-content:flex-end;gap:6px;padding:0 12px 12px}
+  #toast{position:fixed;right:16px;bottom:62px;background:#323232;color:#fff;padding:8px 14px;border-radius:3px;font-size:12px;z-index:60;opacity:0;transform:translateY(8px);transition:.25s;pointer-events:none}
+  #toast.show{opacity:1;transform:none}
+  .banner{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#fff4ce;border:1px solid #e0c050;color:#5c4a00;font-size:11px;padding:3px 10px;z-index:40;pointer-events:none;white-space:nowrap}
+  /* 폰 */
+  @media (max-width:760px){
+    .ribbon,.rtabs{display:none}
+    .titlebar{height:30px;font-size:11px}
+    .titlebar .qa{display:none}
+    .namebox{width:62px}
+    .tabs button{padding:0 10px}
+  }
+</style>
+</head>
+<body>
+<div id="xl">
+  <div class="titlebar"><span class="qa">💾 ↶ ↷ ▾</span><span class="doc" id="doc">2026_업무현황_집계.xlsx - 저장됨</span><span class="who" id="who"></span></div>
+  <div class="rtabs"><span>파일</span><span class="on">홈</span><span>삽입</span><span>그리기</span><span>페이지 레이아웃</span><span>수식</span><span>데이터</span><span>검토</span><span>보기</span><span>자동화</span><span>도움말</span></div>
+  <div class="ribbon">
+    <div class="rg"><div class="items"><span class="ri"><b>📋</b>붙여넣기</span><div class="rcol"><span class="ri sm"><b>✂</b>잘라내기</span><span class="ri sm"><b>⧉</b>복사</span><span class="ri sm"><b>🖌</b>서식 복사</span></div></div><div class="lbl">클립보드</div></div>
+    <div class="rg"><div class="items"><div class="rcol"><span class="ri sm">맑은 고딕 ▾ &nbsp; 11 ▾ &nbsp; 가ˆ 가ˇ</span><span class="ri sm"><b style="font-weight:700">가</b> <b style="font-style:italic">가</b> <b style="text-decoration:underline">가</b> ▾ &nbsp;▦ ▾ &nbsp;<b>A</b>▾</span></div></div><div class="lbl">글꼴</div></div>
+    <div class="rg"><div class="items"><div class="rcol"><span class="ri sm">≡ ≡ ≡ &nbsp; ⤶ 텍스트 줄 바꿈</span><span class="ri sm">≡ ≡ ≡ &nbsp; ⇔ 병합하고 가운데 맞춤 ▾</span></div></div><div class="lbl">맞춤</div></div>
+    <div class="rg"><div class="items"><div class="rcol"><span class="ri sm">일반 ▾</span><span class="ri sm">₩ ▾ &nbsp;% &nbsp;, &nbsp;.0 .00</span></div></div><div class="lbl">표시 형식</div></div>
+    <div class="rg"><div class="items"><span class="ri"><b>▤</b>조건부<br>서식</span><span class="ri"><b>▦</b>표<br>서식</span><span class="ri"><b>▧</b>셀<br>스타일</span></div><div class="lbl">스타일</div></div>
+    <div class="rg"><div class="items"><span class="ri"><b>⊞</b>삽입</span><span class="ri"><b>⊟</b>삭제</span><span class="ri"><b>▭</b>서식</span></div><div class="lbl">셀</div></div>
+    <div class="rg"><div class="items"><div class="rcol"><span class="ri sm"><b>Σ</b>자동 합계 ▾</span><span class="ri sm"><b>⬇</b>채우기 ▾</span><span class="ri sm"><b>◇</b>지우기 ▾</span></div><span class="ri"><b>⇅</b>정렬 및<br>필터</span><span class="ri"><b>⌕</b>찾기 및<br>선택</span></div><div class="lbl">편집</div></div>
+  </div>
+  <div class="fbar"><div class="namebox" id="namebox">A1</div><span class="fx">fx</span><div class="formula" id="formula"></div></div>
+  <div class="sheet" id="sheet"></div>
+  <div class="tabs" id="tabs"></div>
+  <div class="status"><span id="stl">준비</span><span class="sp"></span><span id="str"></span><span class="zoom">▭ ▦ ▤ &nbsp;─────●───── 100%</span></div>
+</div>
+ 
+<script type="module">
+/* =====================================================================
+   ① Firebase 설정값 — 기존 사이트와 같은 값을 붙여넣으세요.
+   "const firebaseConfig = {" 부터 "};" 까지를 통째로 바꿔 넣으면 됩니다.
+   ===================================================================== */
+const firebaseConfig = {
+  apiKey: "여기에-붙여넣기",
+  authDomain: "",
+  databaseURL: "",
+  projectId: "",
+  appId: ""
+};
+ 
+/* ② 게임 설정 */
+const TOWER_FLOORS = 50;     // 탑 높이(층) — 바꾸면 기존 기록과 비교가 안 되니 처음 정한 값 유지 권장
+const TOWER_PENALTY = 1000;  // 잘못 누르면 멈추는 시간(ms)
+const DOC_NAME = "2026_업무현황_집계.xlsx";
+ 
+/* ===================================================================== */
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const store = {
+  get: k => { try { return localStorage.getItem(k); } catch { return null; } },
+  set: (k, v) => { try { localStorage.setItem(k, v); } catch {} },
+  del: k => { try { localStorage.removeItem(k); } catch {} },
+};
+const params = new URLSearchParams(location.search);
+const IS_ADMIN = params.has("admin");
+const colName = i => { let s = ""; i++; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
+const sec = ms => ms == null ? "" : (ms / 1000).toFixed(2);
+const dateStr = t => { if (!t) return ""; const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const TOUCH = matchMedia("(pointer:coarse)").matches;
+function toast(msg) {
+  let t = $("toast"); if (!t) { t = document.createElement("div"); t.id = "toast"; document.body.append(t); }
+  t.textContent = msg; t.classList.add("show"); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove("show"), 3200);
+}
+addEventListener("unhandledrejection", e => {
+  const m = String(e.reason?.message || e.reason || "");
+  toast(/permission/i.test(m) ? "저장 권한이 없습니다. Firebase 규칙을 확인하세요." : "오류: " + m);
+});
+ 
+/* ---------------- DB 연결 (Firebase / 로컬 테스트) ---------------- */
+async function makeDB() {
+  const ok = firebaseConfig.databaseURL && !/여기/.test(firebaseConfig.apiKey || "");
+  if (ok) {
+    const B = "https://www.gstatic.com/firebasejs/10.12.2/";
+    const [{ initializeApp }, fb, au] = await Promise.all([import(B + "firebase-app.js"), import(B + "firebase-database.js"), import(B + "firebase-auth.js")]);
+    const fapp = initializeApp(firebaseConfig);
+    const cred = await au.signInAnonymously(au.getAuth(fapp));
+    const db = fb.getDatabase(fapp);
+    let offset = 0;
+    fb.onValue(fb.ref(db, ".info/serverTimeOffset"), s => offset = s.val() || 0);
+    const r = p => fb.ref(db, p);
+    return {
+      mode: "firebase", uid: cred.user.uid, now: () => Date.now() + offset,
+      get: async p => (await fb.get(r(p))).val(),
+      set: (p, v) => fb.set(r(p), v),
+      update: (p, o) => fb.update(r(p), o),
+      remove: p => fb.remove(r(p)),
+      on: (p, cb) => fb.onValue(r(p), s => cb(s.val())),
+    };
+  }
+  // 로컬 테스트 모드 (설정값을 넣기 전): 같은 브라우저 안에서만 저장됨
+  const PRE = "xlarc:";
+  let uid = store.get("xlarc-uid"); if (!uid) { uid = "L" + Math.random().toString(36).slice(2, 10).toUpperCase(); store.set("xlarc-uid", uid); }
+  const listeners = new Set();
+  const read = () => { try { return JSON.parse(localStorage.getItem(PRE + "db") || "{}"); } catch { return {}; } };
+  const write = o => { localStorage.setItem(PRE + "db", JSON.stringify(o)); listeners.forEach(l => l.cb(getAt(o, l.p))); };
+  const getAt = (o, p) => p.split("/").reduce((a, k) => a == null ? null : a[k] ?? null, o);
+  const setAt = (o, p, v) => { const ks = p.split("/"); let c = o; for (let i = 0; i < ks.length - 1; i++) { if (typeof c[ks[i]] !== "object" || !c[ks[i]]) c[ks[i]] = {}; c = c[ks[i]]; } if (v == null) delete c[ks.at(-1)]; else c[ks.at(-1)] = v; };
+  addEventListener("storage", e => { if (e.key === PRE + "db") { const o = read(); listeners.forEach(l => l.cb(getAt(o, l.p))); } });
+  return {
+    mode: "local", uid, now: () => Date.now(),
+    get: async p => getAt(read(), p),
+    set: async (p, v) => { const o = read(); setAt(o, p, v); write(o); },
+    update: async (p, u) => { const o = read(); for (const k in u) setAt(o, p + "/" + k, u[k]); write(o); },
+    remove: async p => { const o = read(); setAt(o, p, null); write(o); },
+    on: (p, cb) => { listeners.add({ p, cb }); cb(getAt(read(), p)); },
+  };
+}
+ 
+/* ---------------- 공용 UI: 대화상자 / 표(그리드) ---------------- */
+function dialog({ title, body, ok = "확인", cancel = "취소", onOk }) {
+  const bg = document.createElement("div"); bg.className = "dlgbg";
+  bg.innerHTML = `<div class="dlg"><div class="dt"><span>${esc(title)}</span>${cancel ? `<button data-x>✕</button>` : ""}</div>
+    <div class="db">${body}<div class="err" id="dlgerr"></div></div>
+    <div class="df">${cancel ? `<button data-x>${esc(cancel)}</button>` : ""}<button class="pri" data-ok>${esc(ok)}</button></div></div>`;
+  document.body.append(bg);
+  const close = () => bg.remove();
+  bg.querySelectorAll("[data-x]").forEach(b => b.onclick = close);
+  const go = async () => { const r = await onOk?.(bg); if (r !== false) close(); };
+  bg.querySelector("[data-ok]").onclick = go;
+  bg.querySelectorAll("input").forEach(i => i.onkeydown = e => { if (e.key === "Enter") go(); if (e.key === "Escape" && cancel) close(); });
+  setTimeout(() => bg.querySelector("input")?.focus(), 30);
+  return bg;
+}
+// 표 시트를 그리는 함수: cols = 열 너비들, rows = [[셀, 셀, ...], ...] (셀 = 문자열 또는 {v, c(클래스), a(동작)})
+function gridHTML(cols, rows, minRows = 60) {
+  const total = Math.max(cols.length, 26), W = [...cols, ...Array(total - cols.length).fill(72)];
+  const nr = Math.max(rows.length + 15, minRows);
+  let h = `<table style="width:${36 + W.reduce((a, b) => a + b, 0)}px"><colgroup><col style="width:36px">${W.map(w => `<col style="width:${w}px">`).join("")}</colgroup>
+    <thead><tr><th class="corner"></th>${W.map((_, i) => `<th>${colName(i)}</th>`).join("")}</tr></thead><tbody>`;
+  for (let r = 0; r < nr; r++) {
+    const row = rows[r] || [];
+    h += `<tr><th>${r + 1}</th>`;
+    for (let c = 0; c < total; c++) {
+      const cell = row[c];
+      if (cell == null || cell === "") { h += "<td></td>"; continue; }
+      const o = typeof cell === "object" ? cell : { v: cell };
+      h += `<td class="${o.c || ""}"${o.a ? ` data-a="${esc(o.a)}"` : ""}${o.span ? ` colspan="${o.span}"` : ""}>${o.html ?? esc(o.v)}</td>`;
+      if (o.span) c += o.span - 1;
+    }
+    h += "</tr>";
+  }
+  return `<div class="grid">${h}</tbody></table></div>`;
+}
+ 
+/* =====================================================================
+   🗼 탑 오르기 (검은 셀 + 도트 캐릭터)
+   ===================================================================== */
+// 직접 그린 회사원 도트 캐릭터 (X = 검은 칸)
+const SPR = {
+  stand: [
+    "..XXXXX..",
+    ".XXXXXXX.",
+    ".X.XXX.X.",
+    ".XXXXXXX.",
+    "..XXXXX..",
+    "...XXX...",
+    ".XXXXXXX.",
+    "X.XX.XX.X",
+    "X.XX.XX.X",
+    "..XXXXX..",
+    "..XX.XX..",
+    "..XX.XX..",
+    ".XXX.XXX.",
+  ],
+  jump: [
+    "X.XXXXX.X",
+    "XXXXXXXXX",
+    ".X.XXX.X.",
+    ".XXXXXXX.",
+    "..XXXXX..",
+    "...XXX...",
+    "..XXXXX..",
+    "..XX.XX..",
+    "..XX.XX..",
+    "..XXXXX..",
+    ".XX...XX.",
+    "XX.....XX",
+    ".........",
+  ],
+  fall: [
+    "..XXXXX..",
+    ".XXXXXXX.",
+    ".X.XXX.X.",
+    ".XXXXXXX.",
+    "X.XXXXX.X",
+    "XX.XXX.XX",
+    "..XXXXX..",
+    "..XX.XX..",
+    "..XX.XX..",
+    "..XXXXX..",
+    "..XX.XX..",
+    ".XX...XX.",
+    ".........",
+  ],
+};
+function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function makeSides(seed, n) {
+  const r = mulberry32(seed >>> 0), out = []; let last = -1, run = 0;
+  for (let i = 0; i < n; i++) { let v = r() < .5 ? 0 : 1; if (v === last && run >= 3) v = 1 - v; run = v === last ? run + 1 : 1; last = v; out.push(v); }
+  return out;
+}
+ 
+function towerGame(ctx) {
+  const { onFinish, getHud, setStatus, setNameBox, setFormula } = ctx;
+  const N = TOWER_FLOORS, FS = 3, FR = 3;      // 한 층 = 3행, 위쪽 고정 행 3개
+  let cvs, g, W = 0, H = 0, dpr = 1, CW = 72, RH = 22, HW = 36, CH = 22, P = 3;
+  let sides = [], st, cam = 0, raf = 0, last = 0, noteEl = null;
+  const BASE = N * FS + 10;                      // 0층(출발) 발판이 있는 행
+  const rowOfFloor = k => BASE - k * FS;
+ 
+  function newRun() {
+    sides = makeSides((Math.random() * 2 ** 31) | 0, N);
+    st = { phase: "ready", f: 0, t0: 0, done: 0, stunUntil: 0, lastPress: 0,
+      pos: null, jump: null, land: 0, stunStart: 0, wrongDir: 0, finishedAt: 0, celebrate: 0 };
+    st.pos = platPos(0); cam = null;
+    noteEl?.remove(); noteEl = null;
+    setStatus(TOUCH ? "준비 — 화면 왼쪽/오른쪽을 눌러 시작" : "준비 — ← → 키를 눌러 시작  (Esc: 숨기기)");
+  }
+  const colLeft = c => HW + c * CW;
+  // 발판: 왼쪽 B~C열, 오른쪽 E~F열, 출발은 B~F열
+  function platCells(k) { if (k === 0) return [1, 5]; return sides[k - 1] ? [4, 5] : [1, 2]; }
+  function platPos(k) {
+    const [a, b] = platCells(k);
+    return { x: (colLeft(a) + colLeft(b + 1)) / 2, y: (rowOfFloor(k) - 1) * RH };   // y = 발판 윗면(월드 좌표)
+  }
+  function layout() {
+    const w = cvs.clientWidth, h = cvs.clientHeight;
+    const nw = Math.round(w * dpr), nh = Math.round(h * dpr);
+    if (cvs.width !== nw || cvs.height !== nh) { cvs.width = nw; cvs.height = nh; }
+    W = w; H = h;
+    const mobile = w < 560;
+    HW = mobile ? 30 : 36; RH = mobile ? 20 : 22; CH = RH;
+    CW = mobile ? Math.max(40, Math.floor((w - HW) / 7)) : 72;
+    P = Math.max(2, Math.round(RH / 7.5));
+  }
+  // 점프 위치 계산: 포물선(가로는 일정 속도, 세로는 중력) — 마리오처럼 솟았다가 내려앉기
+  function curPos(now) {
+    const j = st.jump; if (!j) return st.pos;
+    const t = Math.min(1, (now - j.t0) / j.dur);
+    return { x: j.from.x + (j.to.x - j.from.x) * t, y: j.from.y + (j.to.y - j.from.y) * t - j.h * 4 * t * (1 - t) };
+  }
+  function press(side) {
+    const now = performance.now();
+    if (st.phase === "done") { if (now - st.finishedAt > 700) newRun(); return; }
+    if (now < st.stunUntil) return;
+    const want = sides[st.f];
+    if (side !== want) {   // 헛디딤: 1초 멈춤
+      st.stunUntil = now + TOWER_PENALTY; st.stunStart = now; st.wrongDir = side ? 1 : -1;   // 하던 점프는 마저 끝냄
+      setStatus("헛디뎠습니다 — 잠시 후 다시 입력");
+      navigator.vibrate?.(60);
+      return;
+    }
+    if (st.phase === "ready") { st.phase = "run"; st.t0 = now; }
+    const from = curPos(now), to = platPos(st.f + 1);
+    const since = st.lastPress ? now - st.lastPress : 400; st.lastPress = now;
+    const dur = Math.max(105, Math.min(200, since * .92));          // 빨리 누를수록 짧고 빠른 점프
+    const h = FS * RH * .55 + Math.abs(to.x - from.x) * .08;          // 포물선 높이
+    st.jump = { from, to, t0: now, dur, h };
+    st.f++;
+    if (st.f >= N) {
+      st.phase = "done"; st.done = now - st.t0; st.finishedAt = now + dur;
+      setStatus("완료");
+      setTimeout(() => { if (st.phase === "done") showNote(); }, dur + 120);
+      onFinish(Math.round(st.done));
+    } else setStatus(`입력 중 — ${st.f} / ${N}`);
+  }
+  function showNote() {
+    noteEl?.remove();
+    const extra = st.noteExtra ?? "기록 확인 중…";
+    const sheet = cvs.parentElement, p = platPos(N);
+    noteEl = document.createElement("div"); noteEl.className = "note";
+    const sx = colLeft(6) + 10, sy = CH + FR * RH + (p.y - cam) - RH * 3;
+    noteEl.style.left = Math.min(sx, W - 290) + "px"; noteEl.style.top = Math.max(CH + FR * RH + 6, sy) + "px";
+    noteEl.innerHTML = `<div class="who">메모:</div>완료 시간 <b>${sec(st.done)}초</b>${extra ? "<br>" + extra : ""}<br><span style="color:#666">${TOUCH ? "화면을 누르면" : "← → 키를 누르면"} 다시 시작</span>`;
+    sheet.append(noteEl);
+  }
+ 
+  function draw(now) {
+    layout();
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.fillStyle = "#fff"; g.fillRect(0, 0, W, H);
+    const top = CH + FR * RH, viewH = H - top;
+    // 캐릭터 위치 & 카메라
+    let pos = curPos(now);
+    if (st.jump && now - st.jump.t0 >= st.jump.dur) { st.pos = st.jump.to; st.land = st.jump.t0 + st.jump.dur; st.jump = null; pos = st.pos; }
+    const target = Math.max(0, Math.min(BASE * RH + RH * 2 - viewH, pos.y - viewH * .6));
+    cam = cam == null ? target : cam + (target - cam) * Math.min(1, (now - last) / 1000 * 9);
+    last = now;
+    const ncol = Math.ceil((W - HW) / CW) + 1;
+    // ── 스크롤 영역
+    g.save(); g.beginPath(); g.rect(0, top, W, viewH); g.clip();
+    const r0 = Math.max(1, Math.floor(cam / RH) + 1), r1 = Math.floor((cam + viewH) / RH) + 2;
+    const ry = r => top + (r - 1) * RH - cam;
+    // 검은 셀: 발판
+    g.fillStyle = "#000";
+    for (let k = 0; k <= N; k++) {
+      const r = rowOfFloor(k); if (r < r0 - 1 || r > r1) continue;
+      const [a, b] = platCells(k);
+      g.fillRect(colLeft(a), ry(r), colLeft(b + 1) - colLeft(a), RH);
+    }
+    // 격자선
+    g.strokeStyle = "#e1e1e1"; g.lineWidth = 1; g.beginPath();
+    for (let r = r0; r <= r1; r++) { const y = Math.round(ry(r)) + .5; g.moveTo(HW, y); g.lineTo(W, y); }
+    for (let c = 0; c <= ncol; c++) { const x = colLeft(c) + .5; g.moveTo(x, top); g.lineTo(x, H); }
+    g.stroke();
+    // 발판 위를 다시 검게(격자선 덮기)
+    g.fillStyle = "#000";
+    for (let k = 0; k <= N; k++) {
+      const r = rowOfFloor(k); if (r < r0 - 1 || r > r1) continue;
+      const [a, b] = platCells(k);
+      g.fillRect(colLeft(a), ry(r) + .5, colLeft(b + 1) - colLeft(a), RH - .5);
+    }
+    // 셀 글자: 층 번호(H열), 도착/출발 표시
+    g.font = `${RH < 22 ? 11 : 12}px "Malgun Gothic","Apple SD Gothic Neo",sans-serif`; g.textBaseline = "middle";
+    const hx = colLeft(7);
+    for (let k = 5; k <= N; k += 5) { const r = rowOfFloor(k); if (r < r0 || r > r1) continue; g.fillStyle = "#000"; g.textAlign = "right"; g.fillText(String(k), hx + CW - 5, ry(r) + RH / 2); }
+    { const r = rowOfFloor(N) - 1; if (r >= r0 && r <= r1) { g.textAlign = "left"; g.fillStyle = "#000"; g.font = `bold ${g.font}`; g.fillText("완료", colLeft(sides[N - 1] ? 1 : 4) + 4, ry(r) + RH / 2); } }
+    // 캐릭터
+    drawChar(now, pos, top);
+    g.restore();
+    // 활성 셀(초록 테두리) = 캐릭터가 있는 칸
+    const ac = Math.max(0, Math.min(ncol, Math.floor((pos.x - HW) / CW))), ar = Math.max(1, Math.floor((pos.y - 1) / RH) + 1);
+    const ay = ry(ar);
+    if (ay > top - RH && ay < H) { g.save(); g.beginPath(); g.rect(HW, top, W, viewH); g.clip(); g.strokeStyle = "#217346"; g.lineWidth = 2; g.strokeRect(colLeft(ac) + 1, ay + 1, CW - 1, RH - 1); g.fillStyle = "#217346"; g.fillRect(colLeft(ac + 1) - 3, ay + RH - 3, 5, 5); g.restore(); }
+    setNameBox(colName(ac) + (ar + FR));
+    // ── 고정 틀(위쪽 3행): 현황 표
+    g.fillStyle = "#fff"; g.fillRect(0, CH, W, FR * RH);
+    const hud = getHud();
+    const elapsed = st.phase === "run" ? now - st.t0 : st.phase === "done" ? st.done : 0;
+    const vals = [
+      ["업무 진행 현황", "", "", "", "", ""],
+      ["구분", "진행", "경과(초)", "내 최고", "1위", "1위 담당"],
+      ["값", `${st.f}/${N}`, (elapsed / 1000).toFixed(2), hud.best != null ? sec(hud.best) : "-", hud.top != null ? sec(hud.top) : "-", hud.topName || "-"],
+    ];
+    g.strokeStyle = "#e1e1e1"; g.beginPath();
+    for (let r = 0; r <= FR; r++) { const y = CH + r * RH + .5; g.moveTo(HW, y); g.lineTo(W, y); }
+    for (let c = 0; c <= ncol; c++) { const x = colLeft(c) + .5; g.moveTo(x, CH); g.lineTo(x, top); }
+    g.stroke();
+    g.fillStyle = "#f2f2f2"; g.fillRect(colLeft(0) + 1, CH + RH + 1, colLeft(6) - colLeft(0) - 1, RH - 1);
+    vals.forEach((row, r) => row.forEach((v, c) => {
+      if (!v) return;
+      g.save(); g.beginPath(); g.rect(colLeft(c), CH + r * RH, r === 0 ? CW * 4 : CW, RH); g.clip();
+      g.fillStyle = "#000"; g.font = `${r === 0 || r === 1 ? "bold " : ""}${r === 0 ? 13 : RH < 22 ? 11 : 12}px "Malgun Gothic","Apple SD Gothic Neo",sans-serif`;
+      const right = r === 2 && c > 0 && c < 5;
+      g.textAlign = right ? "right" : "left";
+      g.fillText(v, right ? colLeft(c + 1) - 4 : colLeft(c) + 4, CH + r * RH + RH / 2);
+      g.restore();
+    }));
+    // 틀 고정선
+    g.fillStyle = "#bfbfbf"; g.fillRect(0, top - 1, W, 2);
+    // ── 열 머리글
+    g.fillStyle = "#f3f3f3"; g.fillRect(0, 0, W, CH);
+    g.strokeStyle = "#d4d4d4"; g.beginPath(); g.moveTo(0, CH - .5); g.lineTo(W, CH - .5);
+    for (let c = 0; c <= ncol; c++) { const x = colLeft(c) + .5; g.moveTo(x, 0); g.lineTo(x, CH); }
+    g.stroke();
+    g.textAlign = "center"; g.font = `${RH < 22 ? 11 : 12}px "Malgun Gothic","Apple SD Gothic Neo",sans-serif`;
+    for (let c = 0; c < ncol; c++) {
+      if (c === ac) { g.fillStyle = "#d2d2d2"; g.fillRect(colLeft(c) + 1, 0, CW - 1, CH - 1); g.fillStyle = "#217346"; g.fillRect(colLeft(c), CH - 2, CW, 2); }
+      g.fillStyle = c === ac ? "#185c37" : "#444"; g.fillText(colName(c), colLeft(c) + CW / 2, CH / 2 + 1);
+    }
+    // ── 행 머리글
+    g.fillStyle = "#f3f3f3"; g.fillRect(0, CH, HW, H - CH);
+    g.strokeStyle = "#d4d4d4"; g.beginPath(); g.moveTo(HW - .5, 0); g.lineTo(HW - .5, H);
+    for (let r = 0; r <= FR; r++) { const y = CH + r * RH + .5; g.moveTo(0, y); g.lineTo(HW, y); }
+    g.stroke();
+    g.fillStyle = "#444";
+    for (let r = 1; r <= FR; r++) g.fillText(String(r), HW / 2, CH + (r - 1) * RH + RH / 2 + 1);
+    g.save(); g.beginPath(); g.rect(0, top, HW, viewH); g.clip();
+    g.beginPath();
+    for (let r = r0; r <= r1; r++) { const y = Math.round(ry(r)) + .5; g.moveTo(0, y); g.lineTo(HW, y); }
+    g.stroke();
+    for (let r = r0; r <= r1; r++) {
+      if (r === ar) { g.fillStyle = "#d2d2d2"; g.fillRect(0, ry(r) + 1, HW - 1, RH - 1); g.fillStyle = "#217346"; g.fillRect(HW - 2, ry(r), 2, RH); }
+      g.fillStyle = r === ar ? "#185c37" : "#444"; g.fillText(String(r + FR), HW / 2, ry(r) + RH / 2 + 1);
+    }
+    g.restore();
+    g.fillStyle = "#e9e9e9"; g.fillRect(0, 0, HW, CH);
+    g.fillStyle = "#b5b5b5"; g.beginPath(); g.moveTo(HW - 4, CH - 4); g.lineTo(HW - 4, CH - 12); g.lineTo(HW - 12, CH - 4); g.fill();
+    // 수식 입력줄
+    setFormula(st.phase === "ready" ? "=COUNTIF(B4:F" + (BASE + FR) + ",\"■\")" : `=ROUND(${(elapsed / 1000).toFixed(2)},2)`);
+    if (st.phase === "run" && now >= st.stunUntil && st.stunUntil) { st.stunUntil = 0; setStatus(`입력 중 — ${st.f} / ${N}`); }
+  }
+  function drawChar(now, pos, top) {
+    let frame = "stand", sx = 1, sy = 1, ox = 0, oy = 0;
+    const j = st.jump;
+    if (j) {
+      const t = Math.min(1, (now - j.t0) / j.dur);
+      frame = t < .5 ? "jump" : "fall";
+      if (t < .22) { sx = .9; sy = 1.14; }           // 뛰어오를 때 길쭉하게
+      else if (t > .85) { sx = .95; sy = 1.06; }
+    } else {
+      const since = now - st.land;
+      if (since < 90) { const k = 1 - since / 90; sx = 1 + .2 * k; sy = 1 - .25 * k; }   // 착지: 찌그러짐
+    }
+    if (now < st.stunUntil) {                           // 헛디딤: 옆으로 휘청 + 별
+      const k = (now - st.stunStart) / TOWER_PENALTY;
+      ox = Math.sin(k * Math.PI * 10) * 3 * (1 - k) + (k < .2 ? st.wrongDir * 10 * Math.sin(k / .2 * Math.PI) : 0);
+      oy = k < .2 ? -10 * Math.sin(k / .2 * Math.PI) : 0;
+      frame = "fall";
+    }
+    if (st.phase === "done" && !j) {                    // 도착 후 제자리 콩콩
+      const k = ((now - st.finishedAt) % 700) / 700;
+      oy = -Math.abs(Math.sin(k * Math.PI)) * RH * .5; frame = k < .5 ? "jump" : "stand";
+    }
+    const rows = SPR[frame], w = rows[0].length, h = rows.length;
+    const cx = pos.x + ox, fy = top + pos.y - cam + oy;
+    g.save(); g.translate(Math.round(cx), Math.round(fy)); g.scale(sx, sy); g.fillStyle = "#000";
+    for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) if (rows[r][c] === "X") g.fillRect((c - w / 2) * P, (r - h) * P, P, P);
+    g.restore();
+    if (now < st.stunUntil) {
+      g.fillStyle = "#000"; g.font = `bold ${RH}px sans-serif`; g.textAlign = "center";
+      const a = (now / 90) % (Math.PI * 2);
+      g.fillText("*", cx + Math.cos(a) * P * 6, fy - h * P - 6 + Math.sin(a) * 3);
+      g.fillText("*", cx - Math.cos(a) * P * 6, fy - h * P - 6 - Math.sin(a) * 3);
+    }
+  }
+  function loop(now) { raf = requestAnimationFrame(loop); draw(now); }
+  const onKey = e => {
+    if (e.target.tagName === "INPUT" || e.repeat) return;
+    const L = ["ArrowLeft", "KeyA", "KeyF"].includes(e.code), R = ["ArrowRight", "KeyD", "KeyJ"].includes(e.code);
+    if (L || R) { e.preventDefault(); press(L ? 0 : 1); }
+    else if ((e.code === "Space" || e.code === "Enter" || e.code === "KeyR") && st.phase === "done") { e.preventDefault(); press(0); }
+  };
+  return {
+    mount(sheet) {
+      sheet.innerHTML = ""; cvs = document.createElement("canvas"); sheet.append(cvs);
+      g = cvs.getContext("2d"); dpr = Math.min(2, devicePixelRatio || 1);
+      layout(); newRun();
+      if (DB.mode === "local") window.__towerSides = () => sides;   // 로컬 테스트용 (실제 사이트에서는 없음)
+      cvs.addEventListener("pointerdown", e => { e.preventDefault(); const r = cvs.getBoundingClientRect(); press(e.clientX - r.left < r.width / 2 ? 0 : 1); });
+      cvs.addEventListener("contextmenu", e => e.preventDefault());
+      addEventListener("keydown", onKey);
+      last = performance.now(); raf = requestAnimationFrame(loop);
+    },
+    unmount() { cancelAnimationFrame(raf); removeEventListener("keydown", onKey); noteEl?.remove(); noteEl = null; },
+    note(extra) { st.noteExtra = extra; if (noteEl) showNote(); },
+  };
+}
+ 
+/* =====================================================================
+   앱: 시트 탭(업무목록 · 진행현황 · 순위집계 · Sheet1)
+   ===================================================================== */
+const GAMES = [
+  { id: "tower", tab: "진행현황", name: "탑 오르기", desc: `← → 키(폰은 화면 좌우 터치)로 다음 발판 쪽을 눌러 ${TOWER_FLOORS}층까지`, unit: "초", lower: true },
+];
+let DB, recs = {}, myName = store.get("xlarc-name") || "", tab = "list", prevTab = "list", game = null;
+ 
+const myRec = () => recs[DB.uid] || null;
+function ranked() {
+  return Object.entries(recs || {}).filter(([, r]) => r && r.name && typeof r.best === "number")
+    .map(([k, r]) => ({ k, ...r })).sort((a, b) => a.best - b.best || (a.at || 0) - (b.at || 0));
+}
+function setStatus(t) { $("stl").textContent = t; }
+function setRight(t) { $("str").textContent = t; }
+ 
+function renderTabs() {
+  const tabs = [["list", "업무목록"], ["tower", "진행현황"], ["rank", "순위집계"], ["boss", "Sheet1"]];
+  $("tabs").innerHTML = `<span class="nav">◀ ▶</span>${tabs.map(([id, n]) => `<button data-t="${id}" class="${tab === id ? "on" : ""}">${n}</button>`).join("")}<span class="plus">⊕</span>`;
+}
+$("tabs").onclick = e => { const b = e.target.closest("[data-t]"); if (b) go(b.dataset.t); };
+function go(t) {
+  if (t === "tower" && !myName) { askName(() => go("tower")); return; }
+  if (game) { game.unmount(); game = null; }
+  if (tab !== "boss") prevTab = tab;
+  tab = t; renderTabs(); setRight("");
+  $("formula").textContent = ""; $("namebox").textContent = "A1";
+  const sheet = $("sheet");
+  if (t === "tower") {
+    game = towerGame({
+      onFinish: submitTower,
+      getHud: () => { const r = ranked(); return { best: myRec()?.best, top: r[0]?.best, topName: r[0]?.name }; },
+      setStatus, setNameBox: v => $("namebox").textContent = v, setFormula: v => $("formula").textContent = v,
+    });
+    game.mount(sheet);
+  } else if (t === "list") renderList();
+  else if (t === "rank") renderRank();
+  else renderBoss();
+}
+ 
+// 업무목록: 게임 목록 + 닉네임
+function renderList() {
+  setStatus("준비");
+  const r = ranked(), mine = myRec(), myRank = mine ? r.findIndex(x => x.k === DB.uid) + 1 : 0;
+  const rows = [
+    [{ v: "업무 목록", c: "t" }],
+    [{ v: "※ 항목을 누르면 해당 시트로 이동합니다.  Esc 키: 화면 전환(Sheet1)", c: "mute", span: 5 }],
+    [],
+    [{ v: "항목", c: "h" }, { v: "내용", c: "h" }, { v: "내 최고", c: "h r" }, { v: "내 순위", c: "h r" }, { v: "1위", c: "h r" }, { v: "1위 담당", c: "h" }, { v: "", c: "h" }],
+    ...GAMES.map(gm => [
+      { v: gm.name, c: "lnk b", a: "open:" + gm.id }, { v: gm.desc },
+      { v: mine ? sec(mine.best) : "-", c: "r" }, { v: myRank ? `${myRank} / ${r.length}` : "-", c: "r" },
+      { v: r[0] ? sec(r[0].best) : "-", c: "r" }, { v: r[0]?.name || "-" }, { html: `<button data-a="open:${gm.id}">열기</button>`, c: "btn" },
+    ]),
+    [{ v: "(추가 예정)", c: "mute" }, { v: "", c: "mute" }],
+    [],
+    [{ v: "담당자(닉네임)", c: "h" }, { v: myName || "(미입력)", c: myName ? "b" : "mute" }, { html: `<button data-a="name">변경</button>`, c: "btn" }],
+    [],
+    [{ v: "기록 기준", c: "h" }, { v: `탑 ${TOWER_FLOORS}층 도달 시간 · 낮을수록 좋음 · 개인 최고 기록만 반영` }],
+  ];
+  $("sheet").innerHTML = gridHTML([110, 330, 70, 80, 70, 90, 54], rows);
+  setRight(`개수: ${r.length}`);
+}
+// 순위집계: 리더보드
+function renderRank() {
+  const r = ranked(), me = r.findIndex(x => x.k === DB.uid);
+  const top = r.slice(0, 100);
+  const row = (x, i) => {
+    const m = x.k === DB.uid ? " me" : "";
+    return [{ v: i + 1, c: "r" + m }, { v: x.name, c: m.trim() + (i < 3 ? " b" : "") }, { v: sec(x.best), c: "r" + m }, { v: dateStr(x.at), c: "c" + m }, { v: x.k === DB.uid ? "◀ 나" : "", c: "b" + m }];
+  };
+  const rows = [
+    [{ v: "탑 오르기 순위", c: "t", span: 2 }, { v: `${TOWER_FLOORS}층 · 단위: 초`, c: "mute", span: 3 }],
+    [],
+    [{ v: "순위", c: "h r" }, { v: "담당자", c: "h" }, { v: "기록(초)", c: "h r" }, { v: "갱신일", c: "h c" }, { v: "비고", c: "h" }],
+    ...top.map(row),
+  ];
+  if (me >= 100) rows.push([{ v: "…", c: "mute" }], row(r[me], me));
+  if (!r.length) rows.push([{ v: "", c: "" }, { v: "(기록 없음)", c: "mute" }]);
+  $("sheet").innerHTML = gridHTML([56, 140, 80, 96, 70], rows);
+  setStatus("준비");
+  if (r.length) setRight(`평균: ${sec(r.reduce((a, b) => a + b.best, 0) / r.length)}  개수: ${r.length}  최소값: ${sec(r[0].best)}`);
+}
+// Sheet1: 숨기기용 평범한 표
+function renderBoss() {
+  setStatus("준비");
+  const depts = ["영업1팀", "영업2팀", "마케팅팀", "기획팀", "개발팀", "디자인팀", "인사팀", "재무팀", "고객지원팀", "품질관리팀", "구매팀", "물류팀"];
+  const R = mulberry32(2026);
+  const data = depts.map(d => [d, ...[0, 1, 2, 3].map(() => Math.round(800 + R() * 2400))]);
+  const n = v => v.toLocaleString("ko-KR");
+  const rows = [
+    [{ v: "2026년 부서별 분기 실적 (단위: 백만원)", c: "t", span: 4 }],
+    [],
+    [{ v: "부서", c: "h" }, { v: "1분기", c: "h r" }, { v: "2분기", c: "h r" }, { v: "3분기", c: "h r" }, { v: "4분기", c: "h r" }, { v: "합계", c: "h r" }, { v: "전년比", c: "h r" }],
+    ...data.map(([d, ...q]) => [d, ...q.map(v => ({ v: n(v), c: "r" })), { v: n(q.reduce((a, b) => a + b, 0)), c: "r b" }, { v: (90 + R() * 25).toFixed(1) + "%", c: "r" }]),
+    [{ v: "합계", c: "b" }, ...[1, 2, 3, 4].map(i => ({ v: n(data.reduce((a, r) => a + r[i], 0)), c: "r b" })), { v: n(data.reduce((a, r) => a + r[1] + r[2] + r[3] + r[4], 0)), c: "r b" }, { v: "103.2%", c: "r b" }],
+  ];
+  $("sheet").innerHTML = gridHTML([110, 86, 86, 86, 86, 96, 70], rows);
+  const g = $("sheet").querySelector("tbody tr:nth-child(4) td:nth-child(3)"); g?.classList.add("selc");
+  $("namebox").textContent = "B4"; $("formula").textContent = "=SUM(B4:E4)";
+  setRight("평균: 1,987  개수: 48  합계: 95,376");
+}
+$("sheet").addEventListener("click", e => {
+  const a = e.target.closest("[data-a]")?.dataset.a; if (!a) return;
+  if (a.startsWith("open:")) go(GAMES.find(g => g.id === a.slice(5)).tab === "진행현황" ? "tower" : "list");
+  else if (a === "name") askName(() => go(tab));
+});
+ 
+function askName(after) {
+  dialog({
+    title: "담당자 이름", body: `<label>리더보드에 표시될 닉네임 (최대 12자)</label><input id="nm" maxlength="12" value="${esc(myName)}" placeholder="닉네임">`,
+    onOk: async bg => {
+      const v = bg.querySelector("#nm").value.trim().slice(0, 12);
+      if (!v) { bg.querySelector("#dlgerr").textContent = "닉네임을 입력하세요."; return false; }
+      myName = v; store.set("xlarc-name", v); $("who").innerHTML = `${esc(v)}<span class="av">${esc(v[0])}</span>`;
+      if (myRec() && myRec().name !== v) await DB.update(`arcade/tower/${DB.uid}`, { name: v });
+      after?.();
+    },
+  });
+}
+ 
+// 기록 저장: 내 최고 기록보다 좋을 때만
+async function submitTower(ms) {
+  const prev = myRec()?.best;
+  const better = prev == null || ms < prev;
+  let extra = better ? (prev == null ? "<b>첫 기록 등록</b>" : `<b>신기록!</b> (이전 ${sec(prev)}초)`) : `내 최고 ${sec(prev)}초`;
+  if (better) {
+    try { await DB.set(`arcade/tower/${DB.uid}`, { uid: DB.uid, name: myName, best: ms, at: DB.now() }); }
+    catch (e) { extra = "기록 저장 실패"; }
+    const r = ranked(), i = r.findIndex(x => x.k === DB.uid);
+    if (i >= 0) extra += `<br>전체 <b>${i + 1}위</b> / ${r.length}명`;
+  }
+  game?.note(extra);
+}
+ 
+/* ---------------- 관리자 (?admin) ---------------- */
+async function adminPage() {
+  tab = "admin";
+  $("tabs").innerHTML = `<span class="nav">◀ ▶</span><button class="on">관리</button>`;
+  const draw = () => {
+    const r = ranked();
+    const rows = [
+      [{ v: "기록 관리 (탑 오르기)", c: "t", span: 2 }, { html: `<button data-a="reset">전체 초기화</button>`, c: "btn" }],
+      [],
+      [{ v: "순위", c: "h r" }, { v: "닉네임", c: "h" }, { v: "기록(초)", c: "h r" }, { v: "갱신일", c: "h c" }, { v: "", c: "h" }],
+      ...r.map((x, i) => [{ v: i + 1, c: "r" }, x.name, { v: sec(x.best), c: "r" }, { v: dateStr(x.at), c: "c" }, { html: `<button data-del="${esc(x.k)}">삭제</button>`, c: "btn" }]),
+    ];
+    $("sheet").innerHTML = gridHTML([56, 140, 80, 96, 64], rows);
+    setRight(`개수: ${r.length}`);
+  };
+  $("sheet").onclick = async e => {
+    const d = e.target.closest("[data-del]")?.dataset.del;
+    if (d) { const x = recs[d]; if (confirm(`'${x?.name}' 님의 기록(${sec(x?.best)}초)을 삭제할까요?`)) await DB.remove(`arcade/tower/${d}`); }
+    if (e.target.closest("[data-a=reset]") && confirm("탑 오르기 기록을 모두 지울까요? 되돌릴 수 없어요.")) await DB.remove("arcade/tower");
+  };
+  const login = pw => DB.set(`arcadeAdmins/${DB.uid}`, { uid: DB.uid, key: pw }).then(() => true, () => false);
+  const saved = store.get("xlarc-adminpw");
+  if (saved && await login(saved)) { DB.on("arcade/tower", v => { recs = v || {}; draw(); }); return; }
+  dialog({
+    title: "관리자 확인", cancel: null, body: `<label>관리자 비밀번호</label><input id="pw" type="password">`,
+    onOk: async bg => {
+      const pw = bg.querySelector("#pw").value.trim();
+      if (!pw || !(await login(pw))) { bg.querySelector("#dlgerr").textContent = "비밀번호가 틀렸습니다."; return false; }
+      store.set("xlarc-adminpw", pw);
+      DB.on("arcade/tower", v => { recs = v || {}; draw(); });
+    },
+  });
+}
+ 
+/* ---------------- 시작 ---------------- */
+// Esc: 숨기기 (Sheet1 ↔ 원래 시트)
+addEventListener("keydown", e => {
+  if (e.key !== "Escape" || document.querySelector(".dlgbg") || tab === "admin") return;
+  e.preventDefault(); go(tab === "boss" ? prevTab : "boss");
+});
+try { DB = await makeDB(); }
+catch (err) {
+  $("sheet").innerHTML = gridHTML([420], [[{ v: "연결 오류", c: "t" }], [String(err?.code || err?.message || err)], ["Firebase 설정값과 익명 로그인 설정을 확인하세요."]]);
+  throw err;
+}
+if (DB.mode === "local") document.body.insertAdjacentHTML("beforeend", `<div class="banner">로컬 테스트 모드 — Firebase 설정값을 넣으면 기록이 공유됩니다</div>`);
+if (myName) $("who").innerHTML = `${esc(myName)}<span class="av">${esc(myName[0])}</span>`;
+if (IS_ADMIN) adminPage();
+else {
+  DB.on("arcade/tower", v => {
+    recs = v || {};
+    if (tab === "list") renderList(); else if (tab === "rank") renderRank();
+  });
+  go("list");
+  if (!myName) askName(() => go("list"));
+}
+</script>
+</body>
+</html>
+ 
