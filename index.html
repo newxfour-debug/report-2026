@@ -188,18 +188,23 @@
  
 <script type="module">
 /* =====================================================================
-   ① Firebase 설정값 — 기존 사이트와 같은 값을 붙여넣으세요.
-   "const firebaseConfig = {" 부터 "};" 까지를 통째로 바꿔 넣으면 됩니다.
+   ① Firebase 설정값은 같은 저장소의 "firebase-config.js" 파일에서 읽어 와요.
+      그래서 이 index.html은 업데이트할 때 통째로 바꿔 넣기만 하면 됩니다.
+      (firebase-config.js 파일이 없으면 '로컬 테스트 모드'로 실행돼요)
    ===================================================================== */
-const firebaseConfig = {
-  apiKey: "AIzaSyDm4XE8wF2NHZvkMo_2-pgqcUxXAdi6JTo",
-  authDomain: "quiz-game-54a0f.firebaseapp.com",
-  databaseURL: "https://quiz-game-54a0f-default-rtdb.asia-southeast1.firebasedatabase.app",
-  projectId: "quiz-game-54a0f",
-  storageBucket: "quiz-game-54a0f.firebasestorage.app",
-  messagingSenderId: "797825649742",
-  appId: "1:797825649742:web:710657440fe3d5ef89471f"
-};
+let firebaseConfig = null;
+async function loadConfig() {
+  try {
+    const m = await import("./firebase-config.js?v=" + Date.now());   // 항상 최신 파일 읽기
+    const c = m.default || m.firebaseConfig;
+    if (c && c.databaseURL && c.apiKey) return c;
+    loadConfig.why = "firebase-config.js 안에 databaseURL / apiKey 값이 없어요";
+  } catch (e) {
+    loadConfig.why = /Failed to fetch|404|Cannot find|error loading/i.test(String(e?.message || e))
+      ? "firebase-config.js 파일을 찾지 못했어요" : "firebase-config.js 내용에 오타가 있어요 (" + (e?.message || e) + ")";
+  }
+  return null;
+}
  
 /* ② 게임 설정 */
 const TOWER_FLOORS = 50;     // 탑 높이(층) — 바꾸면 기존 기록과 비교가 안 되니 처음 정한 값 유지 권장
@@ -231,8 +236,8 @@ addEventListener("unhandledrejection", e => {
  
 /* ---------------- DB 연결 (Firebase / 로컬 테스트) ---------------- */
 async function makeDB() {
-  const ok = firebaseConfig.databaseURL && !/여기/.test(firebaseConfig.apiKey || "");
-  if (ok) {
+  firebaseConfig = await loadConfig();
+  if (firebaseConfig) {
     const B = "https://www.gstatic.com/firebasejs/10.12.2/";
     const [{ initializeApp }, fb, au] = await Promise.all([import(B + "firebase-app.js"), import(B + "firebase-database.js"), import(B + "firebase-auth.js")]);
     const fapp = initializeApp(firebaseConfig);
@@ -1320,7 +1325,7 @@ catch (err) {
   $("sheet").innerHTML = gridHTML([420], [[{ v: "연결 오류", c: "t" }], [String(err?.code || err?.message || err)], ["Firebase 설정값과 익명 로그인 설정을 확인하세요."]]);
   throw err;
 }
-if (DB.mode === "local") document.body.insertAdjacentHTML("beforeend", `<div class="banner">로컬 테스트 모드 — Firebase 설정값을 넣으면 기록이 공유됩니다</div>`);
+if (DB.mode === "local") document.body.insertAdjacentHTML("beforeend", `<div class="banner">로컬 테스트 모드 — ${esc(loadConfig.why || "")} · 기록이 이 브라우저에만 저장돼요</div>`);
 renderWho();
 if (IS_ADMIN) adminPage();
 else {
