@@ -42,7 +42,7 @@
   .formula{flex:1;padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
   /* 시트 영역 */
   .sheet{flex:1;position:relative;min-height:0;background:#fff;overflow:hidden}
-  .sheet canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+  .sheet > canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
   .grid{position:absolute;inset:0;overflow:auto;background:#fff}
   .grid table{border-collapse:collapse;table-layout:fixed}
   .grid th{background:var(--hdr);color:#444;font-weight:400;border:1px solid var(--hdrline);height:21px;padding:0;text-align:center;position:sticky;top:0;z-index:2}
@@ -57,11 +57,45 @@
   .grid td.lnk{color:#0563c1;text-decoration:underline;cursor:pointer}
   .grid td.btn{padding:1px 3px} .grid td.btn button{padding:0 8px;height:18px;font-size:11px}
   .grid td.selc{outline:2px solid var(--green);outline-offset:-2px}
+ 
+  .grid td.wrap{white-space:normal;line-height:1.35;padding:3px 4px}
+  /* 포스터 화면: 시트 위에 삽입된 그림 + 텍스트 상자처럼 */
+  .pwrap{position:absolute;inset:22px 0 0 36px;overflow:auto;z-index:4}
+  .pin{display:flex;gap:18px;align-items:flex-start;padding:18px 24px 30px}
+  .pobj{background:#fff;border:1px solid #bdbdbd;box-shadow:0 1px 4px rgba(0,0,0,.18);padding:6px;flex:none;line-height:0}
+  .pobj canvas{display:block;image-rendering:pixelated}
+  .howto{background:#fff;border:1px solid #bdbdbd;box-shadow:0 1px 4px rgba(0,0,0,.18);padding:16px 18px;max-width:520px;font-size:13px;line-height:1.6}
+  .howto h2{font-size:20px;margin-bottom:2px}
+  .howto .sub{color:#444;margin-bottom:10px}
+  .ht{border-collapse:collapse;width:100%;margin-bottom:12px}
+  .ht th{width:64px;text-align:left;vertical-align:top;background:#f2f2f2;border:1px solid #dcdcdc;padding:6px 8px;font-weight:700}
+  .ht td{border:1px solid #dcdcdc;padding:6px 8px;vertical-align:top}
+  .howto kbd,.ht kbd{display:inline-block;min-width:22px;padding:0 5px;border:1px solid #999;border-bottom-width:2px;border-radius:3px;background:#fff;font:inherit;text-align:center;line-height:1.35}
+  .m{color:#666;font-size:12px}
+  .mystat{background:#f7f7f7;border:1px solid #e0e0e0;padding:6px 10px;margin-bottom:12px}
+  .pbtns{display:flex;gap:10px;margin-bottom:6px}
+  /* 블록 스타일 버튼 */
+  .mc{font-weight:700;font-size:15px;color:#fff;background:#8e8e8e;border:2px solid #111;border-radius:0;padding:9px 30px;
+    box-shadow:inset 2px 2px 0 #bdbdbd,inset -2px -3px 0 #5a5a5a;text-shadow:2px 2px 0 #3c3c3c;letter-spacing:.04em}
+  .mc:hover{background:#a3a3a3}
+  .mc:active{box-shadow:inset 2px 2px 0 #5a5a5a,inset -2px -2px 0 #bdbdbd}
+  .mc.gray{background:#c9c9c9;color:#222;text-shadow:1px 1px 0 #fff;box-shadow:inset 2px 2px 0 #eee,inset -2px -3px 0 #8a8a8a}
+  @media (max-width:760px){
+    .pwrap{inset:20px 0 0 30px}
+    .pin{flex-direction:column;align-items:center;padding:12px 10px 24px}
+    .howto{max-width:none;width:100%;padding:12px;font-size:12.5px}
+    .ht th{width:52px;padding:5px 6px} .ht td{padding:5px 6px}
+    .mc{flex:1;padding:10px 8px}
+  }
   /* 메모(완료 알림) */
   .note{position:absolute;z-index:5;background:#ffffe1;border:1px solid #8a8a5c;box-shadow:2px 2px 4px rgba(0,0,0,.25);padding:8px 10px;font-size:12px;line-height:1.55;min-width:190px;max-width:280px}
   .note b{font-weight:700}
   .note::before{content:"";position:absolute;left:-7px;top:8px;border:6px solid transparent;border-right-color:#8a8a5c;border-left:0}
   .note .who{color:#555;font-weight:700;margin-bottom:2px}
+  .note.ready{max-width:300px}
+  .note kbd{display:inline-block;min-width:20px;padding:0 4px;border:1px solid #999;border-bottom-width:2px;border-radius:3px;background:#fff;font:inherit;text-align:center;line-height:1.3}
+  .note .nbtn{display:flex;gap:4px;margin:6px 0 4px}
+  .note .nbtn button{padding:2px 8px;font-size:11px}
   /* 시트 탭 */
   .tabs{height:28px;display:flex;align-items:stretch;background:#f3f3f3;border-top:1px solid #d0d0d0;flex:none;overflow-x:auto;white-space:nowrap}
   .tabs .nav{color:#999;padding:0 8px;display:flex;align-items:center;letter-spacing:4px}
@@ -119,13 +153,11 @@
    "const firebaseConfig = {" 부터 "};" 까지를 통째로 바꿔 넣으면 됩니다.
    ===================================================================== */
 const firebaseConfig = {
-  apiKey: "AIzaSyDm4XE8wF2NHZvkMo_2-pgqcUxXAdi6JTo",
-  authDomain: "quiz-game-54a0f.firebaseapp.com",
-  databaseURL: "https://quiz-game-54a0f-default-rtdb.asia-southeast1.firebasedatabase.app",
-  projectId: "quiz-game-54a0f",
-  storageBucket: "quiz-game-54a0f.firebasestorage.app",
-  messagingSenderId: "797825649742",
-  appId: "1:797825649742:web:710657440fe3d5ef89471f"
+  apiKey: "여기에-붙여넣기",
+  authDomain: "",
+  databaseURL: "",
+  projectId: "",
+  appId: ""
 };
  
 /* ② 게임 설정 */
@@ -290,8 +322,79 @@ function makeSides(seed, n) {
   return out;
 }
  
+ 
+/* ---------------- 포스터: 블록 도트 그림 (회색 톤 돌 블록) ---------------- */
+function drawPosterArt(cv, scale) {
+  const LW = 120, LH = 168;
+  const lo = document.createElement("canvas"); lo.width = LW; lo.height = LH;
+  const g = lo.getContext("2d"), R = mulberry32(7);
+  const px = (x, y, c) => { g.fillStyle = c; g.fillRect(x, y, 1, 1); };
+  const pick = a => a[Math.floor(R() * a.length)];
+  // 하늘
+  g.fillStyle = "#fbfbfb"; g.fillRect(0, 0, LW, LH);
+  for (let y = 0; y < 60; y++) for (let x = 0; x < LW; x++) if (R() < .03) px(x, y, "#f2f2f2");
+  // 구름
+  const cloud = (x, y, w) => { g.fillStyle = "#ebebeb"; g.fillRect(x, y, w, 4); g.fillRect(x + 3, y - 3, w - 8, 3); g.fillStyle = "#e0e0e0"; g.fillRect(x, y + 4, w, 1); };
+  cloud(4, 44, 22); cloud(92, 30, 20); cloud(86, 70, 16);
+  // 해
+  g.fillStyle = "#e6e6e6"; g.fillRect(100, 8, 12, 12); g.fillStyle = "#dcdcdc"; g.fillRect(100, 19, 12, 1); g.fillRect(111, 8, 1, 12);
+  // 땅 (풀 + 흙 블록)
+  const GY = 148;
+  for (let y = GY; y < LH; y++) for (let x = 0; x < LW; x++) {
+    let c = pick(["#8d8d8d", "#858585", "#959595", "#7c7c7c"]);
+    if (y < GY + 3 || (y === GY + 3 && R() < .5)) c = pick(["#555", "#5e5e5e", "#4c4c4c"]);
+    if ((y - GY) % 8 === 7 && y > GY + 4) c = "#737373";
+    px(x, y, c);
+  }
+  // 탑 (돌 벽돌)
+  const TX = 40, TW = 40, TY = 46;
+  for (let y = TY; y < GY; y++) for (let x = TX; x < TX + TW; x++) {
+    const row = Math.floor((y - TY) / 6), off = row % 2 ? 6 : 0;
+    let c = pick(["#a3a3a3", "#9b9b9b", "#acacac", "#959595"]);
+    if ((y - TY) % 6 === 5 || (x - TX + off) % 12 === 11) c = "#6f6f6f";
+    if (x < TX + 2) c = "#bdbdbd"; if (x > TX + TW - 3) c = "#7d7d7d";
+    px(x, y, c);
+  }
+  // 성벽 톱니
+  for (let i = 0; i < 5; i++) { const x = TX + i * 9; for (let y = TY - 6; y < TY; y++) for (let xx = x; xx < x + 5; xx++) px(xx, y, (y === TY - 6) ? "#b9b9b9" : xx === x + 4 ? "#7d7d7d" : pick(["#a3a3a3", "#9b9b9b", "#acacac"])); }
+  // 문, 창문
+  g.fillStyle = "#3b3b3b"; g.fillRect(TX + 15, GY - 15, 10, 15); g.fillRect(TX + 16, GY - 17, 8, 2); g.fillRect(TX + 17, GY - 18, 6, 1);
+  g.fillStyle = "#555"; g.fillRect(TX + 20, GY - 15, 1, 15);
+  for (const [wx, wy] of [[TX + 9, 62], [TX + 28, 84], [TX + 9, 106], [TX + 28, 124]]) { g.fillStyle = "#3b3b3b"; g.fillRect(wx, wy, 3, 7); g.fillRect(wx, wy - 1, 3, 1); }
+  // 깃발
+  g.fillStyle = "#3a3a3a"; g.fillRect(TX + 19, TY - 24, 2, 18);
+  g.fillStyle = "#222"; for (let i = 0; i < 12; i++) g.fillRect(TX + 21 + i, TY - 24 + (i % 4 < 2 ? 0 : 1), 1, 8);
+  // 바깥 계단 발판 (나무 블록) — 좌우 번갈아
+  const plank = (x, y, w) => { for (let yy = y; yy < y + 4; yy++) for (let xx = x; xx < x + w; xx++) px(xx, yy, yy === y ? "#8a8a8a" : yy === y + 3 ? "#4a4a4a" : (xx - x) % 6 === 5 ? "#555" : pick(["#6b6b6b", "#727272", "#666"])); };
+  const steps = [[TX - 16, 136, 16], [TX + TW, 124, 16], [TX - 16, 112, 16], [TX + TW, 100, 16], [TX - 16, 88, 16], [TX + TW, 76, 16], [TX - 16, 64, 16]];
+  steps.forEach(([x, y, w]) => plank(x, y, w));
+  // 캐릭터 (점프 중) + 움직임 선
+  const SP = ["X.XXXXX.X", "XXXXXXXXX", ".X.XXX.X.", ".XXXXXXX.", "..XXXXX..", "...XXX...", "..XXXXX..", "..XX.XX..", "..XX.XX..", "..XXXXX..", ".XX...XX.", "XX.....XX"];
+  const cx = TX + TW + 3, cy = 84;
+  SP.forEach((row, r) => [...row].forEach((ch, c) => { if (ch === "X") px(cx + c, cy + r, "#111"); }));
+  g.fillStyle = "#9a9a9a"; g.fillRect(cx - 5, cy + 4, 3, 1); g.fillRect(cx - 7, cy + 7, 4, 1); g.fillRect(cx - 4, cy + 10, 2, 1);
+  // 제목 (블록 글자)
+  const title = (text, y, size, fill, edge) => {
+    const t = document.createElement("canvas"); t.width = LW; t.height = size + 8;
+    const tg = t.getContext("2d"); tg.font = `900 ${size}px "Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif`; tg.textAlign = "center"; tg.textBaseline = "top";
+    tg.fillStyle = "#000"; tg.fillText(text, LW / 2, 2);
+    const d = tg.getImageData(0, 0, t.width, t.height).data, on = (x, y) => x >= 0 && y >= 0 && x < t.width && y < t.height && d[(y * t.width + x) * 4 + 3] > 110;
+    for (let yy = 0; yy < t.height; yy++) for (let xx = 0; xx < t.width; xx++) {
+      if (on(xx, yy)) continue;
+      if (on(xx - 2, yy - 2) || on(xx - 1, yy - 2) || on(xx - 2, yy - 1)) px(xx, y + yy, "#4a4a4a");   // 입체 그림자
+      else if (on(xx - 1, yy) || on(xx + 1, yy) || on(xx, yy - 1) || on(xx, yy + 1) || on(xx - 1, yy - 1)) px(xx, y + yy, edge);
+    }
+    for (let yy = 0; yy < t.height; yy++) for (let xx = 0; xx < t.width; xx++) if (on(xx, yy)) px(xx, y + yy, yy < 4 + size * .35 ? fill[0] : pick(fill.slice(1)));
+  };
+  title("탑 오르기", 4, 23, ["#d9d9d9", "#b3b3b3", "#a8a8a8", "#bcbcbc"], "#2b2b2b");
+  title(`${TOWER_FLOORS}층 타임어택`, 154, 10, ["#f0f0f0", "#e2e2e2", "#ececec"], "#222");
+  // 확대 (도트가 뭉개지지 않게)
+  cv.width = LW * scale; cv.height = LH * scale;
+  const cg = cv.getContext("2d"); cg.imageSmoothingEnabled = false; cg.drawImage(lo, 0, 0, LW * scale, LH * scale);
+}
+ 
 function towerGame(ctx) {
-  const { onFinish, getHud, setStatus, setNameBox, setFormula } = ctx;
+  const { onFinish, getHud, setStatus, setNameBox, setFormula, onNav } = ctx;
   const N = TOWER_FLOORS, FS = 3, FR = 3;      // 한 층 = 3행, 위쪽 고정 행 3개
   let cvs, g, W = 0, H = 0, dpr = 1, CW = 72, RH = 22, HW = 36, CH = 22, P = 3;
   let sides = [], st, cam = 0, raf = 0, last = 0, noteEl = null;
@@ -304,15 +407,20 @@ function towerGame(ctx) {
       pos: null, jump: null, land: 0, stunStart: 0, wrongDir: 0, finishedAt: 0, celebrate: 0 };
     st.pos = platPos(0); cam = null;
     noteEl?.remove(); noteEl = null;
+    if (cvs) showReady();
     setStatus(TOUCH ? "준비 — 화면 왼쪽/오른쪽을 눌러 시작" : "준비 — ← → 키를 눌러 시작  (Esc: 숨기기)");
   }
   const colLeft = c => HW + c * CW;
-  // 발판: 왼쪽 B~C열, 오른쪽 E~F열, 출발은 B~F열
-  function platCells(k) { if (k === 0) return [1, 5]; return sides[k - 1] ? [4, 5] : [1, 2]; }
+  // 탑 구조: A=바깥, B=왼쪽 벽, C~D=왼쪽 발판, E=가운데, F~G=오른쪽 발판, H=오른쪽 벽
+  const WL = 1, WR = 7, IN0 = 2, IN1 = 6;
+  function platCells(k) { if (k === 0 || k === N) return [IN0, IN1]; return sides[k - 1] ? [5, 6] : [2, 3]; }
   function platPos(k) {
-    const [a, b] = platCells(k);
-    return { x: (colLeft(a) + colLeft(b + 1)) / 2, y: (rowOfFloor(k) - 1) * RH };   // y = 발판 윗면(월드 좌표)
+    const y = (rowOfFloor(k) - 1) * RH;                       // y = 발판 윗면(월드 좌표)
+    if (k === 0) return { x: colLeft(4) + CW / 2, y };
+    const right = sides[k - 1];
+    return { x: right ? colLeft(5) + CW : colLeft(2) + CW, y };
   }
+  const wallTop = () => rowOfFloor(N) - 4;                      // 성벽 꼭대기 행
   function layout() {
     const w = cvs.clientWidth, h = cvs.clientHeight;
     const nw = Math.round(w * dpr), nh = Math.round(h * dpr);
@@ -320,7 +428,7 @@ function towerGame(ctx) {
     W = w; H = h;
     const mobile = w < 560;
     HW = mobile ? 30 : 36; RH = mobile ? 20 : 22; CH = RH;
-    CW = mobile ? Math.max(40, Math.floor((w - HW) / 7)) : 72;
+    CW = mobile ? Math.max(38, Math.floor((w - HW) / 8.3)) : 72;
     P = Math.max(2, Math.round(RH / 7.5));
   }
   // 점프 위치 계산: 포물선(가로는 일정 속도, 세로는 중력) — 마리오처럼 솟았다가 내려앉기
@@ -333,14 +441,15 @@ function towerGame(ctx) {
     const now = performance.now();
     if (st.phase === "done") { if (now - st.finishedAt > 700) newRun(); return; }
     if (now < st.stunUntil) return;
-    const want = sides[st.f];
+    const want = st.f === N - 1 ? side : sides[st.f];          // 꼭대기(전체 발판)는 어느 쪽이든 OK
+    if (st.f === N - 1) sides[N - 1] = side;
     if (side !== want) {   // 헛디딤: 1초 멈춤
       st.stunUntil = now + TOWER_PENALTY; st.stunStart = now; st.wrongDir = side ? 1 : -1;   // 하던 점프는 마저 끝냄
       setStatus("헛디뎠습니다 — 잠시 후 다시 입력");
       navigator.vibrate?.(60);
       return;
     }
-    if (st.phase === "ready") { st.phase = "run"; st.t0 = now; }
+    if (st.phase === "ready") { st.phase = "run"; st.t0 = now; noteEl?.remove(); noteEl = null; }
     const from = curPos(now), to = platPos(st.f + 1);
     const since = st.lastPress ? now - st.lastPress : 400; st.lastPress = now;
     const dur = Math.max(105, Math.min(200, since * .92));          // 빨리 누를수록 짧고 빠른 점프
@@ -354,15 +463,30 @@ function towerGame(ctx) {
       onFinish(Math.round(st.done));
     } else setStatus(`입력 중 — ${st.f} / ${N}`);
   }
+  function placeNote() {   // 메모 위치: 넓은 화면은 탑 오른쪽, 폰은 화면 위쪽
+    const top = CH + FR * RH;
+    if (W >= 560) { noteEl.style.left = (colLeft(9) + 6) + "px"; noteEl.style.top = (top + 14) + "px"; noteEl.style.right = ""; }
+    else { noteEl.style.left = "8px"; noteEl.style.right = "8px"; noteEl.style.top = (top + 8) + "px"; noteEl.style.maxWidth = "none"; }
+  }
+  function showReady() {
+    noteEl?.remove();
+    noteEl = document.createElement("div"); noteEl.className = "note ready";
+    const k = TOUCH ? `화면 <b>왼쪽 절반</b> / <b>오른쪽 절반</b>을 터치` : `<kbd>←</kbd> 왼쪽 &nbsp;/&nbsp; <kbd>→</kbd> 오른쪽`;
+    noteEl.innerHTML = `<div class="who">메모: 시작 방법</div>
+      다음 발판이 있는 쪽을 누르면 한 층 올라가요.<br>· ${k}<br>· <b>첫 입력</b>부터 시간이 흘러요<br>· 잘못 누르면 <b>1초</b> 동안 멈춰요<br>· 맨 위 깃발(${N}층)에 닿으면 끝<br>
+      <span style="color:#666">Esc: 화면 숨기기</span>`;
+    cvs.parentElement.append(noteEl); placeNote();
+  }
   function showNote() {
     noteEl?.remove();
     const extra = st.noteExtra ?? "기록 확인 중…";
-    const sheet = cvs.parentElement, p = platPos(N);
+    const sheet = cvs.parentElement;
     noteEl = document.createElement("div"); noteEl.className = "note";
-    const sx = colLeft(6) + 10, sy = CH + FR * RH + (p.y - cam) - RH * 3;
-    noteEl.style.left = Math.min(sx, W - 290) + "px"; noteEl.style.top = Math.max(CH + FR * RH + 6, sy) + "px";
-    noteEl.innerHTML = `<div class="who">메모:</div>완료 시간 <b>${sec(st.done)}초</b>${extra ? "<br>" + extra : ""}<br><span style="color:#666">${TOUCH ? "화면을 누르면" : "← → 키를 누르면"} 다시 시작</span>`;
-    sheet.append(noteEl);
+    noteEl.innerHTML = `<div class="who">메모: 결과</div>완료 시간 <b>${sec(st.done)}초</b>${extra ? "<br>" + extra : ""}
+      <div class="nbtn"><button data-n="again">다시 하기</button><button data-n="rank">순위 보기</button><button data-n="poster">처음 화면</button></div>
+      <span style="color:#666">${TOUCH ? "화면을 눌러도" : "← → / Space 키로도"} 다시 시작</span>`;
+    noteEl.onclick = e => { const b = e.target.closest("[data-n]"); if (!b) return; if (b.dataset.n === "again") newRun(); else onNav?.(b.dataset.n); };
+    sheet.append(noteEl); placeNote();
   }
  
   function draw(now) {
@@ -373,7 +497,7 @@ function towerGame(ctx) {
     // 캐릭터 위치 & 카메라
     let pos = curPos(now);
     if (st.jump && now - st.jump.t0 >= st.jump.dur) { st.pos = st.jump.to; st.land = st.jump.t0 + st.jump.dur; st.jump = null; pos = st.pos; }
-    const target = Math.max(0, Math.min(BASE * RH + RH * 2 - viewH, pos.y - viewH * .6));
+    const target = Math.max(0, Math.min((BASE + 3) * RH - viewH, pos.y - viewH * .62));
     cam = cam == null ? target : cam + (target - cam) * Math.min(1, (now - last) / 1000 * 9);
     last = now;
     const ncol = Math.ceil((W - HW) / CW) + 1;
@@ -381,30 +505,80 @@ function towerGame(ctx) {
     g.save(); g.beginPath(); g.rect(0, top, W, viewH); g.clip();
     const r0 = Math.max(1, Math.floor(cam / RH) + 1), r1 = Math.floor((cam + viewH) / RH) + 2;
     const ry = r => top + (r - 1) * RH - cam;
-    // 검은 셀: 발판
-    g.fillStyle = "#000";
-    for (let k = 0; k <= N; k++) {
-      const r = rowOfFloor(k); if (r < r0 - 1 || r > r1) continue;
-      const [a, b] = platCells(k);
-      g.fillRect(colLeft(a), ry(r), colLeft(b + 1) - colLeft(a), RH);
-    }
-    // 격자선
+    const F = sz => `${sz}px "Malgun Gothic","Apple SD Gothic Neo",sans-serif`;
+    const inRows = (a, b) => a <= r1 && b >= r0 - 1;
+    const wt = wallTop();
+    // ① 탑 안쪽 벽(아주 옅은 회색 채우기)
+    g.fillStyle = "#f3f3f3";
+    { const a = Math.max(wt, r0 - 1), b = Math.min(BASE - 1, r1); if (a <= b) g.fillRect(colLeft(IN0), ry(a), colLeft(IN1 + 1) - colLeft(IN0), (b - a + 1) * RH); }
+    // ② 격자선
     g.strokeStyle = "#e1e1e1"; g.lineWidth = 1; g.beginPath();
     for (let r = r0; r <= r1; r++) { const y = Math.round(ry(r)) + .5; g.moveTo(HW, y); g.lineTo(W, y); }
     for (let c = 0; c <= ncol; c++) { const x = colLeft(c) + .5; g.moveTo(x, top); g.lineTo(x, H); }
     g.stroke();
-    // 발판 위를 다시 검게(격자선 덮기)
-    g.fillStyle = "#000";
-    for (let k = 0; k <= N; k++) {
-      const r = rowOfFloor(k); if (r < r0 - 1 || r > r1) continue;
-      const [a, b] = platCells(k);
-      g.fillRect(colLeft(a), ry(r) + .5, colLeft(b + 1) - colLeft(a), RH - .5);
+    // ③ 벽돌 벽 (양옆)
+    const brick = (c, r) => {
+      const x = colLeft(c), y = ry(r);
+      g.fillStyle = "#000"; g.fillRect(x, y, CW, RH);
+      g.strokeStyle = "#5c5c5c"; g.lineWidth = 1; g.beginPath();
+      const h2 = Math.round(y + RH / 2) + .5;
+      g.moveTo(x, h2); g.lineTo(x + CW, h2);
+      const o1 = r % 2 ? .3 : .7, o2 = r % 2 ? .8 : .25;
+      g.moveTo(Math.round(x + CW * o1) + .5, y); g.lineTo(Math.round(x + CW * o1) + .5, h2);
+      g.moveTo(Math.round(x + CW * o2) + .5, h2); g.lineTo(Math.round(x + CW * o2) + .5, y + RH);
+      g.stroke();
+    };
+    for (let r = Math.max(wt, r0 - 1); r <= Math.min(BASE, r1); r++) { brick(WL, r); brick(WR, r); }
+    // 성벽 톱니(꼭대기)
+    if (inRows(wt - 1, wt - 1)) {
+      g.fillStyle = "#000"; const y = ry(wt - 1);
+      for (const c of [WL, WR]) { const x = colLeft(c); g.fillRect(x, y + RH * .25, CW * .38, RH * .75 + 1); g.fillRect(x + CW * .62, y + RH * .25, CW * .38, RH * .75 + 1); }
     }
-    // 셀 글자: 층 번호(H열), 도착/출발 표시
-    g.font = `${RH < 22 ? 11 : 12}px "Malgun Gothic","Apple SD Gothic Neo",sans-serif`; g.textBaseline = "middle";
-    const hx = colLeft(7);
-    for (let k = 5; k <= N; k += 5) { const r = rowOfFloor(k); if (r < r0 || r > r1) continue; g.fillStyle = "#000"; g.textAlign = "right"; g.fillText(String(k), hx + CW - 5, ry(r) + RH / 2); }
-    { const r = rowOfFloor(N) - 1; if (r >= r0 && r <= r1) { g.textAlign = "left"; g.fillStyle = "#000"; g.font = `bold ${g.font}`; g.fillText("완료", colLeft(sides[N - 1] ? 1 : 4) + 4, ry(r) + RH / 2); } }
+    // 창문 (몇 층마다 벽에 뚫린 아치 창)
+    for (let k = 2; k < N; k += 2) {
+      const c = k % 4 === 2 ? WL : WR, r = rowOfFloor(k) - 1;
+      if (!inRows(r - 1, r)) continue;
+      const ww = Math.max(6, CW * .3), x = colLeft(c) + CW / 2 - ww / 2, y = ry(r - 1) + RH * .35, hh = RH * 1.45;
+      g.fillStyle = "#e9e9e9"; g.beginPath();
+      g.moveTo(x, y + hh); g.lineTo(x, y + ww / 2); g.arc(x + ww / 2, y + ww / 2, ww / 2, Math.PI, 0); g.lineTo(x + ww, y + hh); g.closePath(); g.fill();
+      g.fillStyle = "#000"; g.fillRect(x + ww / 2 - .5, y + 2, 1, hh - 2); g.fillRect(x, y + hh * .55, ww, 1);
+    }
+    // ④ 발판 (벽에 붙은 나무 발판 + 받침대)
+    for (let k = 0; k <= N; k++) {
+      const r = rowOfFloor(k); if (!inRows(r - 1, r + 1)) continue;
+      const [a, b] = platCells(k), x = colLeft(a), w = colLeft(b + 1) - colLeft(a), y = ry(r);
+      g.fillStyle = "#000"; g.fillRect(x, y, w, RH);
+      g.fillStyle = "#4d4d4d"; g.fillRect(x, Math.round(y + RH * .55), w, 1);
+      for (let c = a + 1; c <= b; c++) g.fillRect(colLeft(c), y + 2, 1, RH * .5);
+      if (k > 0 && k < N) {   // 받침대: 벽에서 발판 아래로 비스듬히
+        g.fillStyle = "#000"; g.beginPath();
+        if (a === 2) { g.moveTo(x, y + RH); g.lineTo(x + CW * .45, y + RH); g.lineTo(x, y + RH * 1.7); }
+        else { const e = colLeft(b + 1); g.moveTo(e, y + RH); g.lineTo(e - CW * .45, y + RH); g.lineTo(e, y + RH * 1.7); }
+        g.closePath(); g.fill();
+      }
+    }
+    // ⑤ 땅 (탑 아래)
+    if (inRows(BASE + 1, BASE + 3)) {
+      g.fillStyle = "#000"; g.fillRect(HW, ry(BASE + 1), W - HW, RH * 3);
+      g.fillStyle = "#6a6a6a";
+      for (let i = 0; i < 60; i++) { const xx = HW + ((i * 97) % Math.max(1, W - HW)), yy = ry(BASE + 1) + 6 + ((i * 53) % (RH * 2.5)); g.fillRect(xx, yy, 2, 2); }
+    }
+    // ⑥ 꼭대기 깃발
+    { const r = rowOfFloor(N); if (inRows(r - 4, r)) {
+      const px = colLeft(4) + CW / 2, y0 = ry(r);
+      g.fillStyle = "#000"; g.fillRect(px - 1, y0 - RH * 3.6, 3, RH * 3.6);
+      const t = now / 260;
+      g.beginPath(); g.moveTo(px + 2, y0 - RH * 3.6);
+      for (let i = 0; i <= 6; i++) g.lineTo(px + 2 + CW * .75 * i / 6, y0 - RH * 3.6 + Math.sin(t + i) * 2);
+      for (let i = 6; i >= 0; i--) g.lineTo(px + 2 + CW * .75 * i / 6, y0 - RH * 2.6 + Math.sin(t + i) * 2);
+      g.closePath(); g.fill();
+    } }
+    // ⑦ 글자: 벽에 새긴 층수, 출발/도착
+    g.textBaseline = "middle"; g.textAlign = "center";
+    for (let k = 5; k < N; k += 5) { const r = rowOfFloor(k); if (!inRows(r, r)) continue; g.fillStyle = "#fff"; g.font = "bold " + F(RH < 22 ? 10 : 11); g.fillText(k + "F", colLeft(WR) + CW / 2, ry(r) + RH / 2); }
+    g.fillStyle = "#fff"; g.font = "bold " + F(RH < 22 ? 10 : 11);
+    if (inRows(BASE, BASE)) g.fillText("START", colLeft(4) + CW / 2, ry(BASE) + RH / 2);
+    { const r = rowOfFloor(N); if (inRows(r, r)) g.fillText("GOAL", colLeft(4) + CW / 2, ry(r) + RH / 2); }
     // 캐릭터
     drawChar(now, pos, top);
     g.restore();
@@ -515,7 +689,7 @@ function towerGame(ctx) {
     mount(sheet) {
       sheet.innerHTML = ""; cvs = document.createElement("canvas"); sheet.append(cvs);
       g = cvs.getContext("2d"); dpr = Math.min(2, devicePixelRatio || 1);
-      layout(); newRun();
+      layout(); newRun(); showReady();
       if (DB.mode === "local") window.__towerSides = () => sides;   // 로컬 테스트용 (실제 사이트에서는 없음)
       cvs.addEventListener("pointerdown", e => { e.preventDefault(); const r = cvs.getBoundingClientRect(); press(e.clientX - r.left < r.width / 2 ? 0 : 1); });
       cvs.addEventListener("contextmenu", e => e.preventDefault());
@@ -531,7 +705,7 @@ function towerGame(ctx) {
    앱: 시트 탭(업무목록 · 진행현황 · 순위집계 · Sheet1)
    ===================================================================== */
 const GAMES = [
-  { id: "tower", tab: "진행현황", name: "탑 오르기", desc: `← → 키(폰은 화면 좌우 터치)로 다음 발판 쪽을 눌러 ${TOWER_FLOORS}층까지`, unit: "초", lower: true },
+  { id: "tower", tab: "진행현황", name: "탑 오르기", desc: `다음 발판 쪽 키(← →)를 눌러 ${TOWER_FLOORS}층 꼭대기까지 — 빠를수록 높은 순위 (자세한 방법은 [열기])`, unit: "초", lower: true },
 ];
 let DB, recs = {}, myName = store.get("xlarc-name") || "", tab = "list", prevTab = "list", game = null;
  
@@ -551,20 +725,57 @@ $("tabs").onclick = e => { const b = e.target.closest("[data-t]"); if (b) go(b.d
 function go(t) {
   if (t === "tower" && !myName) { askName(() => go("tower")); return; }
   if (game) { game.unmount(); game = null; }
+  if (posterKey) { removeEventListener("keydown", posterKey); posterKey = null; }
   if (tab !== "boss") prevTab = tab;
   tab = t; renderTabs(); setRight("");
   $("formula").textContent = ""; $("namebox").textContent = "A1";
   const sheet = $("sheet");
-  if (t === "tower") {
+  if (t === "tower") { renderPoster(); return; }
+  else if (t === "list") renderList();
+  else if (t === "rank") renderRank();
+  else renderBoss();
+}
+let posterKey = null;
+function renderPoster() {
+  setStatus("준비"); $("namebox").textContent = "B2"; $("formula").textContent = "";
+  const r = ranked(), mine = myRec(), myRank = mine ? r.findIndex(x => x.k === DB.uid) + 1 : 0;
+  const sheet = $("sheet");
+  sheet.innerHTML = gridHTML([72, 72, 72, 72, 72, 72, 72], [], 60) + `
+    <div class="pwrap"><div class="pin">
+      <div class="pobj"><canvas id="poster"></canvas></div>
+      <div class="howto">
+        <h2>탑 오르기</h2>
+        <p class="sub">탑 안의 발판을 밟고 ${TOWER_FLOORS}층 꼭대기 깃발까지 가장 빨리 올라가는 타임어택</p>
+        <table class="ht">
+          <tr><th>조작</th><td>다음 발판이 <b>왼쪽</b>에 있으면 <kbd>←</kbd>, <b>오른쪽</b>에 있으면 <kbd>→</kbd><br><span class="m">A·D 또는 F·J 키도 돼요 · 폰은 화면 <b>왼쪽 절반 / 오른쪽 절반</b> 터치</span></td></tr>
+          <tr><th>규칙</th><td>· <b>첫 입력</b>부터 시간이 흘러요<br>· 잘못 누르면 <b>1초</b> 동안 멈춰요<br>· 판마다 발판 배치가 바뀌어요<br>· 맨 위 층은 어느 쪽 키를 눌러도 돼요</td></tr>
+          <tr><th>기록</th><td>개인 <b>최고 기록</b>만 순위에 올라가요 · 전체 순위는 [순위집계] 시트</td></tr>
+          <tr><th>숨기기</th><td><kbd>Esc</kbd>를 누르면 바로 평범한 실적 표로 바뀌어요 (진행 중인 판은 취소)</td></tr>
+        </table>
+        <div class="mystat">${mine ? `내 최고 <b>${sec(mine.best)}초</b> · 전체 <b>${myRank}위</b> / ${r.length}명` : "아직 내 기록이 없어요"}${r[0] ? ` &nbsp;|&nbsp; 1위 <b>${sec(r[0].best)}초</b> (${esc(r[0].name)})` : ""}</div>
+        <div class="pbtns"><button class="mc" id="pstart">시작하기</button><button class="mc gray" id="prank">순위 보기</button></div>
+        <p class="m">${TOUCH ? "" : "Enter 또는 Space 키로도 시작할 수 있어요"}</p>
+      </div>
+    </div></div>`;
+  const cv = $("poster"), small = sheet.clientWidth < 560;
+  drawPosterArt(cv, small ? 2 : 3);
+  $("pstart").onclick = startTower;
+  $("prank").onclick = () => go("rank");
+  posterKey = e => { if ((e.code === "Enter" || e.code === "Space") && !document.querySelector(".dlgbg")) { e.preventDefault(); startTower(); } };
+  addEventListener("keydown", posterKey);
+}
+function startTower() {
+  if (posterKey) { removeEventListener("keydown", posterKey); posterKey = null; }
+  const sheet = $("sheet");
+  {
     game = towerGame({
       onFinish: submitTower,
       getHud: () => { const r = ranked(); return { best: myRec()?.best, top: r[0]?.best, topName: r[0]?.name }; },
       setStatus, setNameBox: v => $("namebox").textContent = v, setFormula: v => $("formula").textContent = v,
+      onNav: to => go(to === "rank" ? "rank" : "tower"),
     });
     game.mount(sheet);
-  } else if (t === "list") renderList();
-  else if (t === "rank") renderRank();
-  else renderBoss();
+  }
 }
  
 // 업무목록: 게임 목록 + 닉네임
@@ -577,7 +788,7 @@ function renderList() {
     [],
     [{ v: "항목", c: "h" }, { v: "내용", c: "h" }, { v: "내 최고", c: "h r" }, { v: "내 순위", c: "h r" }, { v: "1위", c: "h r" }, { v: "1위 담당", c: "h" }, { v: "", c: "h" }],
     ...GAMES.map(gm => [
-      { v: gm.name, c: "lnk b", a: "open:" + gm.id }, { v: gm.desc },
+      { v: gm.name, c: "lnk b", a: "open:" + gm.id }, { v: gm.desc, c: "wrap" },
       { v: mine ? sec(mine.best) : "-", c: "r" }, { v: myRank ? `${myRank} / ${r.length}` : "-", c: "r" },
       { v: r[0] ? sec(r[0].best) : "-", c: "r" }, { v: r[0]?.name || "-" }, { html: `<button data-a="open:${gm.id}">열기</button>`, c: "btn" },
     ]),
@@ -587,7 +798,7 @@ function renderList() {
     [],
     [{ v: "기록 기준", c: "h" }, { v: `탑 ${TOWER_FLOORS}층 도달 시간 · 낮을수록 좋음 · 개인 최고 기록만 반영` }],
   ];
-  $("sheet").innerHTML = gridHTML([110, 330, 70, 80, 70, 90, 54], rows);
+  $("sheet").innerHTML = gridHTML([110, 470, 70, 80, 70, 90, 54], rows);
   setRight(`개수: ${r.length}`);
 }
 // 순위집계: 리더보드
