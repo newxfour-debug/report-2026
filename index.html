@@ -1075,8 +1075,8 @@ function roomView() {
    - 길 폭은 10칸 기준의 '단위'로 계산 (화면 크기가 달라도 난이도는 같음)
    - 1행 = 1m, 1m = 1점, ★ = 20점 × 콤보(최대 10배)
    ===================================================================== */
-const RACE = { FIELD: 10, START_W: 5.2, MIN_W: 2.5, STAR_PTS: 20, COMBO_MAX: 10, AX: 40, MAXV: 7, FRIC: 32, HB: .28 };
-const raceSpeed = d => 6 + Math.min(10, d / 25);                                // 초당 m (=행)
+const RACE = { FIELD: 10, START_W: 5.2, MIN_W: 2.5, STAR_PTS: 20, COMBO_MAX: 10, AX: 95, MAXV: 7.5, FRIC: 130, HB: .28, RAX: 45, RMAXV: 7 };
+const raceSpeed = d => 7 + Math.min(11, d / 18) + Math.min(2, Math.max(0, d - 198) / 400);                                // 초당 m (=행)
 const raceWidth = d => Math.max(RACE.MIN_W, RACE.START_W - d * .0043) + Math.sin(d / 37) * .25;
 // 길 만들기: 커브가 캐릭터의 좌우 이동 능력을 넘지 않게 제한 → 항상 통과 가능
 function makeRoad(seed) {
@@ -1088,8 +1088,8 @@ function makeRoad(seed) {
       const lo = half + .35, hi = RACE.FIELD - half - .35;
       if (r >= G.nextT) { G.ct = lo + R() * (hi - lo); G.nextT = r + 12 + R() * 28; }
       if (r < 30) G.ct = RACE.FIELD / 2;
-      const slopeMax = Math.min(.5, .55 * RACE.MAXV / v);                   // 한 행에 움직일 수 있는 최대 칸
-      const acc = .5 * RACE.AX / (v * v);                                       // 커브 방향을 바꾸는 속도 한계
+      const slopeMax = Math.min(.5, .55 * RACE.RMAXV / v);                   // 한 행에 움직일 수 있는 최대 칸
+      const acc = .5 * RACE.RAX / (v * v);                                       // 커브 방향을 바꾸는 속도 한계
       const want = Math.max(-slopeMax, Math.min(slopeMax, (G.ct - G.c) * .12));
       G.cv += Math.max(-acc, Math.min(acc, want - G.cv));
       const nc = Math.max(lo, Math.min(hi, G.c + G.cv)); if (nc === lo || nc === hi) G.cv = 0; G.c = nc;
@@ -1098,7 +1098,7 @@ function makeRoad(seed) {
       if (r >= G.nextStar) {
         const k = R(), x = k < .4 ? G.c + (R() - .5) * .6 : k < .7 ? G.c - half + .6 : G.c + half - .6;
         stars.push({ r: r + .5, x, got: false, missed: false });
-        G.nextStar = r + 16 + Math.floor(R() * 14);
+        G.nextStar = r + Math.round((16 + R() * 14) * Math.max(1, v / 15));
       }
     }
   };
@@ -1115,7 +1115,7 @@ function raceGame(ctx) {
   function newRun() {
     const seed = (Math.random() * 2 ** 31) | 0;
     st = { phase: "ready", seed, R: makeRoad(seed), dist: 0, x: RACE.FIELD / 2, vx: 0, starPts: 0, stars: 0, combo: 0, maxCombo: 0,
-      dur: 0, runT: 0, pops: [], spark: 0, crashAt: 0, countUntil: 0, missFlash: 0, noteExtra: null };
+      dur: 0, runT: 0, pops: [], spark: 0, crashAt: 0, countUntil: 0, missFlash: 0, speedFlash: 0, noteExtra: null };
     noteEl?.remove(); noteEl = null;
     if (cvs) showReady();
   }
@@ -1159,12 +1159,16 @@ function raceGame(ctx) {
     if (st.phase !== "run") return;
     st.dur += dt * 1000; st.runT += dt;
     const dir = (keys.R || [...ptrs.values()].some(v => v > 0) ? 1 : 0) - (keys.L || [...ptrs.values()].some(v => v < 0) ? 1 : 0);
-    if (dir) st.vx += dir * RACE.AX * dt;
+    if (dir) st.vx += dir * (st.vx * dir < 0 ? RACE.AX + RACE.FRIC : RACE.AX) * dt;   // 반대로 꺾으면 바로 방향 전환
     else st.vx -= Math.sign(st.vx) * Math.min(Math.abs(st.vx), RACE.FRIC * dt);
     st.vx = Math.max(-RACE.MAXV, Math.min(RACE.MAXV, st.vx));
     st.x = Math.max(0, Math.min(RACE.FIELD, st.x + st.vx * dt));
-    const ramp = Math.min(1, st.runT / .8);
+    const ramp = Math.min(1, st.runT / .8), d0 = st.dist;
     st.dist += raceSpeed(st.dist) * ramp * dt;
+    if (Math.floor(st.dist / 100) > Math.floor(d0 / 100) && st.dist < 1000) { st.pops.push({ x: st.x, r: st.dist + 1.5, t: now, text: "▲ 속도 UP" }); st.speedFlash = now; }
+    st.dust = (st.dust || []).filter(p => now - p.t < 450);
+    const stepPer = 900 / Math.max(5, raceSpeed(st.dist)), sf = Math.floor(now / stepPer);
+    if (sf !== st.lastStep) { st.lastStep = sf; st.dust.push({ x: st.x + (sf % 2 ? .18 : -.18) - st.vx * .02, r: st.dist - .1, t: now, s: .6 + Math.random() * .5 }); }
     st.R.ensure(Math.ceil(st.dist) + 80);
     // 충돌: 캐릭터 발이 있는 행들
     for (const k of [Math.floor(st.dist), Math.floor(st.dist + .45)]) {
@@ -1237,6 +1241,26 @@ function raceGame(ctx) {
       const y = Math.round(ys(r)) - .5, x0 = fx + rd.l * U, x1 = fx + rd.r * U;
       g.fillStyle = "rgba(0,0,0,.22)"; for (let x = x0 + 2; x < x1 - 2; x += 8) g.fillRect(Math.round(x), y, Math.min(4, x1 - 2 - x), 1.5);
     }
+    // 바람줄 (빠를수록 길고 많아짐) — 길 위에 고정된 연한 회색 줄
+    {
+      const v = raceSpeed(st.dist), len = RH * (.4 + v / 9), prob = Math.min(.55, (v - 6) / 22);
+      g.fillStyle = "rgba(0,0,0,.2)";
+      for (let r = Math.max(0, rMin); r <= rMax; r++) {
+        const rd = st.R.road[r]; if (!rd || r < 20) continue;
+        for (let k = 0; k < 2; k++) {
+          let h = (r * 374761393 + k * 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16;
+          const u = (h >>> 0) / 4294967296; if (u > prob) continue;
+          const xx = rd.l + .25 + ((h >>> 7) % 1000) / 1000 * (rd.r - rd.l - .5);
+          g.fillRect(Math.round(fx + xx * U), Math.round(ys(r) - len), 1, Math.round(len));
+        }
+      }
+    }
+    // 발먼지
+    for (const p of st.dust || []) {
+      const a = (now - p.t) / 450; if (a > 1) continue;
+      const sz = Math.max(1, Math.round(P * (1 + a * 1.5) * p.s));
+      g.fillStyle = `rgba(0,0,0,${.32 * (1 - a)})`; g.fillRect(Math.round(fx + p.x * U - sz / 2), Math.round(ys(p.r) + a * RH * .3), sz, sz);
+    }
     // 별
     g.fillStyle = "#000"; g.textAlign = "center"; g.font = `bold ${Math.round(RH * 1.05)}px "Malgun Gothic","Apple SD Gothic Neo",sans-serif`;
     for (const s of st.R.stars) { if (s.got || s.r < rMin || s.r > rMax) continue; g.fillText("★", fx + s.x * U, ys(s.r)); }
@@ -1260,16 +1284,17 @@ function raceGame(ctx) {
     const hud = getHud();
     g.fillStyle = "#fff"; g.fillRect(0, CH, W, FR * RH);
     const vals = [
-      ["실적 추이 (단위: m · 점)", "", "", "", "", "", "", ""],
-      ["구분", "거리(m)", "점수", "별", "콤보", "최고콤보", "내 최고", "1위"],
-      ["값", String(Math.floor(st.dist)), String(score()), String(st.stars), String(st.combo), String(st.maxCombo), hud.best != null ? String(hud.best) : "-", hud.top != null ? `${hud.top}` : "-"],
+      ["실적 추이 (단위: m · km/h · 점)", "", "", "", "", "", "", "", ""],
+      ["구분", "거리", "속도", "점수", "별", "콤보", "최고콤보", "내 최고", "1위"],
+      ["값", String(Math.floor(st.dist)), st.phase === "run" || st.phase === "paused" ? String(Math.round(raceSpeed(st.dist) * 3.6 * Math.min(1, st.runT / .8))) : "0", String(score()), String(st.stars), String(st.combo), String(st.maxCombo), hud.best != null ? String(hud.best) : "-", hud.top != null ? `${hud.top}` : "-"],
     ];
     g.strokeStyle = "#e1e1e1"; g.beginPath();
     for (let r = 0; r <= FR; r++) { const y = CH + r * RH + .5; g.moveTo(HW, y); g.lineTo(W, y); }
     for (let c = 0; c <= ncol; c++) { const x = colLeft(c) + .5; g.moveTo(x, CH); g.lineTo(x, top); }
     g.stroke();
-    g.fillStyle = "#f2f2f2"; g.fillRect(colLeft(0) + 1, CH + RH + 1, colLeft(8) - colLeft(0) - 1, RH - 1);
-    if (now - st.missFlash < 600) { g.fillStyle = "#ffd7d7"; g.fillRect(colLeft(4) + 1, CH + 2 * RH + 1, CW - 1, RH - 1); }
+    g.fillStyle = "#f2f2f2"; g.fillRect(colLeft(0) + 1, CH + RH + 1, colLeft(9) - colLeft(0) - 1, RH - 1);
+    if (now - st.speedFlash < 700) { g.fillStyle = "#e3e3e3"; g.fillRect(colLeft(2) + 1, CH + 2 * RH + 1, CW - 1, RH - 1); }
+    if (now - st.missFlash < 600) { g.fillStyle = "#ffd7d7"; g.fillRect(colLeft(5) + 1, CH + 2 * RH + 1, CW - 1, RH - 1); }
     vals.forEach((row, r) => row.forEach((v, c) => {
       if (!v) return;
       g.save(); g.beginPath(); g.rect(colLeft(c), CH + r * RH, r === 0 ? CW * 5 : CW, RH); g.clip();
@@ -1319,7 +1344,7 @@ function raceGame(ctx) {
       const F2 = runFrames(id), d = st.vx > 1.2 ? "right" : st.vx < -1.2 ? "left" : "back";
       const moving = st.phase === "run";
       const per = 900 / Math.max(5, raceSpeed(st.dist)), f = moving ? Math.floor(now / per) % 2 : 0;
-      rows = F2[d][f]; oy = moving && f ? -1 : 0;
+      rows = F2[d][f]; oy = moving ? (f ? -P : 0) - (raceSpeed(st.dist) > 14 && f ? 1 : 0) : 0;
     }
     g.fillStyle = "rgba(0,0,0,.18)"; g.beginPath(); g.ellipse(cx, fy, 6 * P, 1.6 * P, 0, 0, Math.PI * 2); g.fill();
     drawPixels(g, rows, Math.round(cx - 8 * P + ox), Math.round(fy - 16 * P + oy), P, palOf(id));
