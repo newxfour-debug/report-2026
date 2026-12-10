@@ -1076,7 +1076,7 @@ function roomView() {
    - 1행 = 1m, 1m = 1점, ★ = 20점 × 콤보(최대 10배)
    ===================================================================== */
 const RACE = { FIELD: 10, START_W: 5.2, MIN_W: 2.5, STAR_PTS: 20, COMBO_MAX: 10, AX: 40, MAXV: 7, FRIC: 32, HB: .28 };
-const raceSpeed = d => 6 + Math.min(10, d / 45);                                // 초당 m (=행)
+const raceSpeed = d => 6 + Math.min(10, d / 25);                                // 초당 m (=행)
 const raceWidth = d => Math.max(RACE.MIN_W, RACE.START_W - d * .0043) + Math.sin(d / 37) * .25;
 // 길 만들기: 커브가 캐릭터의 좌우 이동 능력을 넘지 않게 제한 → 항상 통과 가능
 function makeRoad(seed) {
@@ -1226,6 +1226,20 @@ function raceGame(ctx) {
     // 거리 표시 (오른쪽 바깥 열, 표 데이터처럼)
     g.font = F(FSZ - 1); g.fillStyle = "#888"; g.textAlign = "right"; g.textBaseline = "middle";
     for (let r = Math.max(50, Math.ceil(rMin / 50) * 50); r <= rMax; r += 50) g.fillText(r + "m", colLeft(FC + 2) - 4, ys(r) - RH / 2);
+    // 거리 워터마크 (길 가운데, 엑셀 '페이지 나누기 미리 보기'의 회색 글씨처럼)
+    {
+      const wy = top + viewH * .34, wr = Math.floor(st.dist + (charY - wy) / RH);
+      let sx = 0, n = 0, minW = 99;
+      for (let k = wr - 2; k <= wr + 2; k++) { const rd = st.R.road[k]; if (rd) { sx += (rd.l + rd.r) / 2; n++; minW = Math.min(minW, rd.r - rd.l); } }
+      if (n) {
+        const txt = Math.floor(st.dist).toLocaleString("ko-KR") + "m", maxW = minW * U * .9;
+        let fs = Math.round(RH * 2.6);
+        g.font = `900 ${fs}px "Malgun Gothic","Apple SD Gothic Neo",sans-serif`;
+        const tw = g.measureText(txt).width; if (tw > maxW) { fs = Math.max(10, Math.floor(fs * maxW / tw)); g.font = `900 ${fs}px "Malgun Gothic","Apple SD Gothic Neo",sans-serif`; }
+        g.fillStyle = "rgba(0,0,0,.17)"; g.textAlign = "center"; g.textBaseline = "middle";
+        g.fillText(txt, fx + sx / n * U, wy);
+      }
+    }
     // 별
     g.fillStyle = "#000"; g.textAlign = "center"; g.font = `bold ${Math.round(RH * 1.05)}px "Malgun Gothic","Apple SD Gothic Neo",sans-serif`;
     for (const s of st.R.stars) { if (s.got || s.r < rMin || s.r > rMax) continue; g.fillText("★", fx + s.x * U, ys(s.r)); }
