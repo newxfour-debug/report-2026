@@ -1223,22 +1223,19 @@ function raceGame(ctx) {
     }
     // 출발선
     if (rMin <= 0) { const y = ys(0); g.fillStyle = "#000"; for (let i = 0; i < 20; i++) if (i % 2) g.fillRect(fx + st.R.road[0].l * U + i * ((st.R.road[0].r - st.R.road[0].l) * U / 20), y - 4, (st.R.road[0].r - st.R.road[0].l) * U / 20, 4); }
-    // 거리 표시 (오른쪽 바깥 열, 표 데이터처럼)
-    g.font = F(FSZ - 1); g.fillStyle = "#888"; g.textAlign = "right"; g.textBaseline = "middle";
-    for (let r = Math.max(50, Math.ceil(rMin / 50) * 50); r <= rMax; r += 50) g.fillText(r + "m", colLeft(FC + 2) - 4, ys(r) - RH / 2);
-    // 거리 워터마크 (길 가운데, 엑셀 '페이지 나누기 미리 보기'의 회색 글씨처럼)
-    {
-      const wy = top + viewH * .34, wr = Math.floor(st.dist + (charY - wy) / RH);
-      let sx = 0, n = 0, minW = 99;
-      for (let k = wr - 2; k <= wr + 2; k++) { const rd = st.R.road[k]; if (rd) { sx += (rd.l + rd.r) / 2; n++; minW = Math.min(minW, rd.r - rd.l); } }
-      if (n) {
-        const txt = Math.floor(st.dist).toLocaleString("ko-KR") + "m", maxW = minW * U * .9;
-        let fs = Math.round(RH * 2.6);
-        g.font = `900 ${fs}px "Malgun Gothic","Apple SD Gothic Neo",sans-serif`;
-        const tw = g.measureText(txt).width; if (tw > maxW) { fs = Math.max(10, Math.floor(fs * maxW / tw)); g.font = `900 ${fs}px "Malgun Gothic","Apple SD Gothic Neo",sans-serif`; }
-        g.fillStyle = "rgba(0,0,0,.17)"; g.textAlign = "center"; g.textBaseline = "middle";
-        g.fillText(txt, fx + sx / n * U, wy);
-      }
+    // 거리 표지 (100m마다 길 가운데에 큰 회색 글씨 — 길과 함께 흘러감)
+    for (let r = Math.max(100, Math.ceil((rMin - 3) / 100) * 100); r <= rMax + 3; r += 100) {
+      const rd = st.R.road[r]; if (!rd) continue;
+      let minW = 99; for (let k = r - 2; k <= r + 2; k++) { const q = st.R.road[k]; if (q) minW = Math.min(minW, q.r - q.l); }
+      const txt = r.toLocaleString("ko-KR") + "m", maxW = minW * U * .88;
+      let fs = Math.round(RH * 2.6);
+      g.font = `900 ${fs}px "Malgun Gothic","Apple SD Gothic Neo",sans-serif`;
+      const tw = g.measureText(txt).width; if (tw > maxW) { fs = Math.max(10, Math.floor(fs * maxW / tw)); g.font = `900 ${fs}px "Malgun Gothic","Apple SD Gothic Neo",sans-serif`; }
+      g.fillStyle = "rgba(0,0,0,.17)"; g.textAlign = "center"; g.textBaseline = "middle";
+      g.fillText(txt, fx + (rd.l + rd.r) / 2 * U, ys(r) - fs * .62);
+      // 길을 가로지르는 점선
+      const y = Math.round(ys(r)) - .5, x0 = fx + rd.l * U, x1 = fx + rd.r * U;
+      g.fillStyle = "rgba(0,0,0,.22)"; for (let x = x0 + 2; x < x1 - 2; x += 8) g.fillRect(Math.round(x), y, Math.min(4, x1 - 2 - x), 1.5);
     }
     // 별
     g.fillStyle = "#000"; g.textAlign = "center"; g.font = `bold ${Math.round(RH * 1.05)}px "Malgun Gothic","Apple SD Gothic Neo",sans-serif`;
