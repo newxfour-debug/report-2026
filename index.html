@@ -1148,31 +1148,52 @@ function roomView() {
    ===================================================================== */
 const RACE = { FIELD: 10, START_W: 5.2, MIN_W: 2.5, STAR_PTS: 20, COMBO_MAX: 10, AX: 95, MAXV: 7.5, FRIC: 130, HB: .28, RAX: 45, RMAXV: 7 };
 const raceSpeed = d => Math.min(22, Math.sqrt(49 + d));                                // 초당 m (=행)
-const raceWidth = d => Math.max(RACE.MIN_W, RACE.START_W - d * .0043) + Math.sin(d / 37) * .25;
-// 길 만들기: 커브가 캐릭터의 좌우 이동 능력을 넘지 않게 제한 → 항상 통과 가능
+const raceWidth = d => Math.max(RACE.MIN_W, RACE.START_W - d * .0043) + Math.sin(d / 37) * .2;
+// 행 사이 위치(소수)의 길 양끝 — 꺾은선이라 행과 행 사이는 직선으로 이어짐
+function roadAt(road, y) {
+  const i = Math.floor(y), a = road[i]; if (!a) return null;
+  const b = road[i + 1] || a, t = y - i;
+  return { l: a.l + (b.l - a.l) * t, r: a.r + (b.r - a.r) * t };
+}
+// 길 만들기: 곧은 구간이 '확' 꺾이며 이어짐. 기울기는 캐릭터 좌우 속도(초당 6칸 이하)로 제한 → 항상 통과 가능
 function makeRoad(seed) {
   const R = mulberry32(seed >>> 0), road = [], stars = [];
-  const G = { c: RACE.FIELD / 2, cv: 0, ct: RACE.FIELD / 2, nextT: 30, nextStar: 26 };
+  const G = { c: RACE.FIELD / 2, s: 0, segEnd: 14, zig: 0, nextStar: 26 };
+  function newSeg(r, v, lo, hi) {
+    const diff = Math.min(1, r / 600), smax = Math.min(.8, (4.5 + 1.5 * diff) / v), mid = (lo + hi) / 2;
+    const toward = G.c < mid ? 1 : -1;
+    let len;
+    if (G.zig > 0) { G.zig--; G.s = -G.s; len = 4 + R() * 3; }                     // 지그재그 이어가기
+    else {
+      const k = R();
+      if (k < .16 - diff * .08) { G.s = 0; len = 5 + R() * 9; }                        // 잠깐 곧게
+      else if (k < .1 + diff * .18 && r > 150) {                                        // 지그재그 시작
+        G.zig = 2 + Math.floor(R() * 3); G.s = (R() < .5 ? 1 : -1) * smax * (.55 + R() * .4); len = 4 + R() * 3;
+      } else {                                                                           // 대각선 (완만 / 가파름)
+        const steep = R() < .15 + .45 * diff ? .7 + R() * .3 : .3 + R() * .4;
+        const dir = R() < .75 ? toward : -toward;
+        G.s = dir * steep * smax; len = 6 + R() * 16;
+      }
+    }
+    if (G.s) {                                                                           // 화면 밖으로 안 나가게
+      const room = (G.s > 0 ? hi - G.c : G.c - lo) / Math.abs(G.s);
+      if (room < 3) { G.s = -G.s; G.zig = 0; }
+      len = Math.min(len, Math.max(3, (G.s > 0 ? hi - G.c : G.c - lo) / Math.abs(G.s)));
+    }
+    G.segEnd = r + Math.max(3, Math.round(len));
+  }
   const ensure = upto => {
     while (road.length <= upto) {
       const r = road.length, v = raceSpeed(r), w = Math.max(RACE.MIN_W - .1, raceWidth(r)), half = w / 2;
-      const lo = half + .35, hi = RACE.FIELD - half - .35;
-      if (r >= G.nextT) {                                                       // 다음 커브 목표: 대개 반대쪽으로 (S자 커브)
-        const mid = (lo + hi) / 2, k = .35 + R() * .65;
-        G.ct = R() < .78 ? (G.c < mid ? mid + (hi - mid) * k : mid - (mid - lo) * k) : lo + R() * (hi - lo);
-        G.nextT = r < 300 ? r + 9 + R() * 14 : r + 12 + R() * 28;
-      }
-      if (r < 14) G.ct = RACE.FIELD / 2;
-      const slopeMax = Math.min(.5, .55 * RACE.RMAXV / v);                   // 한 행에 움직일 수 있는 최대 칸
-      const acc = .5 * RACE.RAX / (v * v);                                       // 커브 방향을 바꾸는 속도 한계
-      const want = Math.max(-slopeMax, Math.min(slopeMax, (G.ct - G.c) * .16));
-      G.cv += Math.max(-acc, Math.min(acc, want - G.cv));
-      const nc = Math.max(lo, Math.min(hi, G.c + G.cv)); if (nc === lo || nc === hi) G.cv = 0; G.c = nc;
-      const j = r < 24 ? 0 : .34;                                               // 울퉁불퉁한 벽
-      road.push({ l: G.c - half + (R() - .5) * j, r: G.c + half + (R() - .5) * j });
+      const lo = half + .3, hi = RACE.FIELD - half - .3;
+      let kink = false;
+      if (r >= G.segEnd) { const s0 = G.s; newSeg(r, v, lo, hi); kink = s0 !== G.s; }
+      if (r > 0) G.c += G.s;
+      if (G.c < lo || G.c > hi) { G.c = Math.max(lo, Math.min(hi, G.c)); if (G.s) kink = true; G.s = 0; G.zig = 0; G.segEnd = Math.min(G.segEnd, r + 2); }
+      road.push({ l: G.c - half, r: G.c + half, k: kink });
       if (r >= G.nextStar) {
-        const k = R(), x = k < .4 ? G.c + (R() - .5) * .6 : k < .7 ? G.c - half + .6 : G.c + half - .6;
-        stars.push({ r: r + .5, x, got: false, missed: false });
+        const k = R(), x = k < .4 ? G.c + (R() - .5) * .5 : k < .7 ? G.c - half + .6 : G.c + half - .6;
+        stars.push({ r, x, got: false, missed: false });
         G.nextStar = r + Math.round((16 + R() * 14) * Math.max(1, v / 15));
       }
     }
@@ -1246,8 +1267,8 @@ function raceGame(ctx) {
     if (sf !== st.lastStep) { st.lastStep = sf; st.dust.push({ x: st.x + (sf % 2 ? .18 : -.18) - st.vx * .02, r: st.dist - .1, t: now, s: .6 + Math.random() * .5 }); }
     st.R.ensure(Math.ceil(st.dist) + 80);
     // 충돌: 캐릭터 발이 있는 행들
-    for (const k of [Math.floor(st.dist), Math.floor(st.dist + .45)]) {
-      const rd = st.R.road[k]; if (!rd) continue;
+    for (const y of [st.dist, st.dist + .45]) {
+      const rd = roadAt(st.R.road, y); if (!rd) continue;
       if (st.x - RACE.HB < rd.l || st.x + RACE.HB > rd.r) { crash(now); return; }
     }
     // 별 먹기 / 놓치기
@@ -1265,111 +1286,132 @@ function raceGame(ctx) {
       }
     }
   }
+  // 차트 상자 위치 (정사각형)
+  function box() {
+    const top = CH + FR * RH, viewH = H - top, mobile = W < 560;
+    const x = mobile ? HW + 6 : colLeft(1) + 4, y = top + RH;
+    const side = Math.max(160, Math.min(mobile ? W - HW - 12 : CW * 8, viewH - RH * 2));
+    return { x, y, side, top, viewH };
+  }
+  const VIS = 17;                                              // 캐릭터 앞으로 보이는 거리(m)
   function draw(now) {
     layout();
     const dt = Math.min(.05, (now - last) / 1000); last = now;
     step(now, dt);
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.fillStyle = "#fff"; g.fillRect(0, 0, W, H);
-    const top = CH + FR * RH, viewH = H - top;
-    const fx = colLeft(1), U = FC * CW / RACE.FIELD;           // 1단위 = 몇 px
-    const charY = top + viewH * .76;
-    const ys = r => charY - (r - st.dist) * RH;                 // 세계 행 → 화면 y
-    const rMin = Math.floor(st.dist - (H - charY) / RH) - 1, rMax = Math.ceil(st.dist + (charY - top) / RH) + 1;
-    st.R.ensure(rMax + 5);
-    const ncol = Math.ceil((W - HW) / CW) + 1;
+    const B = box(), { top, viewH } = B, ncol = Math.ceil((W - HW) / CW) + 1;
+    // ── 시트(고정): 격자 + 업무 표
     g.save(); g.beginPath(); g.rect(HW, top, W - HW, viewH); g.clip();
-    // 격자선 (행이 위에서 아래로 흘러감)
+    const nRows = Math.ceil(viewH / RH) + 1;
     g.strokeStyle = "#e1e1e1"; g.lineWidth = 1; g.beginPath();
-    for (let r = rMin; r <= rMax; r++) { const y = Math.round(ys(r)) + .5; g.moveTo(HW, y); g.lineTo(W, y); }
+    for (let i = 0; i <= nRows; i++) { const y = Math.round(top + i * RH) + .5; g.moveTo(HW, y); g.lineTo(W, y); }
     for (let c = 0; c <= ncol; c++) { const x = colLeft(c) + .5; g.moveTo(x, top); g.lineTo(x, H); }
     g.stroke();
-    // 오른쪽 업무 표 (길 옆 빈칸 채우기 — 화면에 고정, 움직이지 않음)
-    drawFixedSide(g, colLeft(FC + 1), W, top, H, HW, CW, RH, FSZ - 1, colLeft, [[FC + 2, 0], [FC + 9, 3]]);
-    // 벽: 색은 빼고 벽돌 테두리만 (연한 회색) + 길 가장자리는 진한 선
-    g.fillStyle = "#c2c2c2";
-    for (let r = Math.max(0, rMin); r <= rMax; r++) {
-      const rd = st.R.road[r]; if (!rd) continue;
-      const y0 = ys(r + 1);
-      const lx = fx + rd.l * U, rx = fx + rd.r * U, fe = fx + FC * CW;
-      const mid = Math.round(y0 + RH / 2);
-      if (lx - fx > 3) g.fillRect(fx, mid, lx - fx, 1);
-      if (fe - rx > 3) g.fillRect(rx, mid, fe - rx, 1);
-      const bw = CW * .5, off = (r % 2) * bw / 2;
-      for (let x = fx + off + bw / 2; x < fe; x += bw) {
-        if (x < lx - 2 || x > rx + 2) g.fillRect(Math.round(x), y0, 1, RH / 2);
-        const x2 = x + bw / 2; if (x2 < lx - 2 || x2 > rx + 2) g.fillRect(Math.round(x2), mid, 1, RH / 2);
-      }
+    const endCol = Math.ceil((B.x + B.side - HW) / CW);
+    drawFixedSide(g, colLeft(endCol + 1), W, top, H, HW, CW, RH, FSZ - 1, colLeft, [[endCol + 1, 0], [endCol + 8, 3]]);
+    const belowY = B.y + B.side + RH;                             // 차트 아래 빈칸에도 표
+    if (belowY + RH * 3 < H) {
+      const rows = []; for (let yy = top + Math.ceil((belowY - top) / RH) * RH, k = 0; yy < H; yy += RH, k++) rows.push({ k, y: yy });
+      drawSideSheet(g, rows, colLeft(W < 560 ? 0 : 1), W < 560 ? Math.min(CW, (W - HW - 4) / 6) : CW, RH, FSZ - 1, 6);
     }
-    // 바깥 테두리 (길 영역 양끝) + 길 가장자리 선 (계단 모양, 셀 테두리처럼)
-    g.fillStyle = "#9a9a9a"; g.fillRect(fx, top, 1, viewH); g.fillRect(fx + FC * CW, top, 1, viewH);
-    g.fillStyle = "#3a3a3a";
-    for (let r = Math.max(0, rMin); r <= rMax; r++) {
-      const rd = st.R.road[r]; if (!rd) continue;
-      const y0 = Math.round(ys(r + 1)), y1 = Math.round(ys(r)), lx = Math.round(fx + rd.l * U), rx = Math.round(fx + rd.r * U);
-      g.fillRect(lx - 2, y0, 2, y1 - y0 + 1); g.fillRect(rx, y0, 2, y1 - y0 + 1);
-      const nx = st.R.road[r + 1];
-      if (nx) {
-        const nlx = Math.round(fx + nx.l * U), nrx = Math.round(fx + nx.r * U);
-        g.fillRect(Math.min(lx, nlx) - 2, y0 - 1, Math.abs(nlx - lx) + 2, 2);
-        g.fillRect(Math.min(rx, nrx), y0 - 1, Math.abs(nrx - rx) + 2, 2);
-      }
+    g.restore();
+    // ── 차트 상자 (선택된 차트처럼 테두리 + 손잡이)
+    const bx = B.x, by = B.y, bs = B.side;
+    g.fillStyle = "rgba(0,0,0,.08)"; g.fillRect(bx + 2, by + 2, bs, bs);
+    g.fillStyle = "#fff"; g.fillRect(bx, by, bs, bs);
+    g.strokeStyle = "#8c8c8c"; g.lineWidth = 1; g.strokeRect(bx + .5, by + .5, bs - 1, bs - 1);
+    const titleH = Math.round(RH * 1.5), axW = Math.round(FSZ * 2.6);
+    g.fillStyle = "#333"; g.font = "bold " + F(FSZ + 1); g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillText("실적 추이", bx + bs / 2, by + titleH / 2 + 2);
+    // 범례 (오른쪽 위)
+    g.font = F(FSZ - 2); g.textAlign = "left"; g.fillStyle = "#666";
+    { const lx = bx + bs - 92, ly = by + titleH / 2 + 2; if (bs > 260) { g.fillStyle = "#3a3a3a"; g.fillRect(lx, ly, 12, 2); g.fillStyle = "#666"; g.fillText("상한", lx + 15, ly + 1); g.fillStyle = "#3a3a3a"; g.fillRect(lx + 44, ly, 12, 2); g.fillStyle = "#666"; g.fillText("하한", lx + 59, ly + 1); } }
+    const px = bx + axW, py = by + titleH, pw = bs - axW - 10, ph = bs - titleH - 8;
+    const U = pw / RACE.FIELD, S = ph * .8 / VIS, fx = px;      // 가로 1칸 = U px, 세로 1m = S px
+    const charY = py + ph * .8;
+    const ys = r => charY - (r - st.dist) * S;
+    const rMin = Math.floor(st.dist - (ph * .2) / S) - 1, rMax = Math.ceil(st.dist + VIS) + 1;
+    st.R.ensure(rMax + 5);
+    // 손잡이 (차트가 선택된 것처럼)
+    g.fillStyle = "#fff"; g.strokeStyle = "#8c8c8c";
+    for (const [hx, hy] of [[0, 0], [.5, 0], [1, 0], [0, .5], [1, .5], [0, 1], [.5, 1], [1, 1]]) { const xx = Math.round(bx + hx * bs - 3), yy = Math.round(by + hy * bs - 3); g.fillRect(xx, yy, 6, 6); g.strokeRect(xx + .5, yy + .5, 5, 5); }
+    // 그림 영역
+    g.save(); g.beginPath(); g.rect(px, py, pw, ph); g.clip();
+    // 가로 눈금선(5m마다) + 왼쪽 축 숫자(10m마다)
+    g.strokeStyle = "#e8e8e8"; g.beginPath();
+    for (let r = Math.ceil(rMin / 5) * 5; r <= rMax; r += 5) { const y = Math.round(ys(r)) + .5; g.moveTo(px, y); g.lineTo(px + pw, y); }
+    g.stroke();
+    g.fillStyle = "#c9c9c9"; g.fillRect(px, py, 1, ph);
+    g.restore();
+    g.save(); g.beginPath(); g.rect(bx + 1, py, axW, ph); g.clip();
+    g.fillStyle = "#777"; g.font = F(FSZ - 2); g.textAlign = "right"; g.textBaseline = "middle";
+    for (let r = Math.max(0, Math.ceil(rMin / 10) * 10); r <= rMax; r += 10) g.fillText(String(r), px - 4, ys(r));
+    g.restore();
+    g.save(); g.beginPath(); g.rect(px + 1, py, pw, ph); g.clip();
+    const road = st.R.road, r0 = Math.max(0, rMin), r1 = Math.min(road.length - 1, rMax);
+    // 100m 표지 (큰 회색 글씨 + 점선)
+    for (let r = Math.max(100, Math.ceil((rMin - 3) / 100) * 100); r <= rMax + 3; r += 100) {
+      const rd = road[r]; if (!rd) continue;
+      let minW = 99; for (let k = r - 2; k <= r + 2; k++) { const q = road[k]; if (q) minW = Math.min(minW, q.r - q.l); }
+      const txt = r.toLocaleString("ko-KR") + "m", maxW = minW * U * .85;
+      let fs = Math.round(S * 2.4); g.font = `900 ${fs}px "Malgun Gothic","Apple SD Gothic Neo",sans-serif`;
+      const tw = g.measureText(txt).width; if (tw > maxW) { fs = Math.max(10, Math.floor(fs * maxW / tw)); g.font = `900 ${fs}px "Malgun Gothic","Apple SD Gothic Neo",sans-serif`; }
+      g.fillStyle = "rgba(0,0,0,.15)"; g.textAlign = "center"; g.textBaseline = "middle";
+      g.fillText(txt, fx + (rd.l + rd.r) / 2 * U, ys(r) - fs * .62);
+      const y = Math.round(ys(r)) - .5, x0 = fx + rd.l * U, x1 = fx + rd.r * U;
+      g.fillStyle = "rgba(0,0,0,.22)"; for (let x = x0 + 3; x < x1 - 3; x += 8) g.fillRect(Math.round(x), y, Math.min(4, x1 - 3 - x), 1.5);
     }
     // 출발선
-    if (rMin <= 0) { const y = ys(0); g.fillStyle = "#000"; for (let i = 0; i < 20; i++) if (i % 2) g.fillRect(fx + st.R.road[0].l * U + i * ((st.R.road[0].r - st.R.road[0].l) * U / 20), y - 4, (st.R.road[0].r - st.R.road[0].l) * U / 20, 4); }
-    // 거리 표지 (100m마다 길 가운데에 큰 회색 글씨 — 길과 함께 흘러감)
-    for (let r = Math.max(100, Math.ceil((rMin - 3) / 100) * 100); r <= rMax + 3; r += 100) {
-      const rd = st.R.road[r]; if (!rd) continue;
-      let minW = 99; for (let k = r - 2; k <= r + 2; k++) { const q = st.R.road[k]; if (q) minW = Math.min(minW, q.r - q.l); }
-      const txt = r.toLocaleString("ko-KR") + "m", maxW = minW * U * .88;
-      let fs = Math.round(RH * 2.6);
-      g.font = `900 ${fs}px "Malgun Gothic","Apple SD Gothic Neo",sans-serif`;
-      const tw = g.measureText(txt).width; if (tw > maxW) { fs = Math.max(10, Math.floor(fs * maxW / tw)); g.font = `900 ${fs}px "Malgun Gothic","Apple SD Gothic Neo",sans-serif`; }
-      g.fillStyle = "rgba(0,0,0,.17)"; g.textAlign = "center"; g.textBaseline = "middle";
-      g.fillText(txt, fx + (rd.l + rd.r) / 2 * U, ys(r) - fs * .62);
-      // 길을 가로지르는 점선
-      const y = Math.round(ys(r)) - .5, x0 = fx + rd.l * U, x1 = fx + rd.r * U;
-      g.fillStyle = "rgba(0,0,0,.22)"; for (let x = x0 + 2; x < x1 - 2; x += 8) g.fillRect(Math.round(x), y, Math.min(4, x1 - 2 - x), 1.5);
-    }
-    // 바람줄 (빠를수록 길고 많아짐) — 길 위에 고정된 연한 회색 줄
+    if (rMin <= 0 && road[0]) { const y = ys(0), l = fx + road[0].l * U, w = (road[0].r - road[0].l) * U; g.fillStyle = "#555"; for (let i = 0; i < 20; i++) if (i % 2) g.fillRect(l + i * w / 20, y - 3, w / 20, 3); }
+    // 바람줄 (빠를수록 길고 많아짐)
     {
-      const v = raceSpeed(st.dist), len = RH * (.4 + v / 9), prob = Math.min(.55, (v - 6) / 22);
-      g.fillStyle = "rgba(0,0,0,.2)";
-      for (let r = Math.max(0, rMin); r <= rMax; r++) {
-        const rd = st.R.road[r]; if (!rd || r < 20) continue;
+      const v = raceSpeed(st.dist), len = S * (.4 + v / 9), prob = Math.min(.55, (v - 6) / 22);
+      g.fillStyle = "rgba(0,0,0,.16)";
+      for (let r = Math.max(20, r0); r <= r1; r++) {
+        const rd = road[r];
         for (let k = 0; k < 2; k++) {
           let h = (r * 374761393 + k * 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16;
-          const u = (h >>> 0) / 4294967296; if (u > prob) continue;
-          const xx = rd.l + .25 + ((h >>> 7) % 1000) / 1000 * (rd.r - rd.l - .5);
+          if ((h >>> 0) / 4294967296 > prob) continue;
+          const xx = rd.l + .3 + ((h >>> 7) % 1000) / 1000 * (rd.r - rd.l - .6);
           g.fillRect(Math.round(fx + xx * U), Math.round(ys(r) - len), 1, Math.round(len));
         }
       }
     }
+    // 길 양끝: 꺾은선 두 줄 (차트 계열처럼) + 꺾이는 점에 표식
+    g.strokeStyle = "#3a3a3a"; g.lineWidth = 2; g.lineJoin = "miter"; g.lineCap = "butt";
+    for (const side of ["l", "r"]) {
+      g.beginPath();
+      for (let r = r0; r <= r1; r++) { const x = fx + road[r][side] * U, y = ys(r); if (r === r0) g.moveTo(x, y); else g.lineTo(x, y); }
+      g.stroke();
+    }
+    g.fillStyle = "#fff"; g.lineWidth = 1.2;
+    for (let r = r0; r <= r1; r++) if (road[r].k) for (const side of ["l", "r"]) { const x = fx + road[r][side] * U, y = ys(r); g.beginPath(); g.arc(x, y, 2.6, 0, Math.PI * 2); g.fill(); g.stroke(); }
     // 발먼지
     for (const p of st.dust || []) {
       const a = (now - p.t) / 450; if (a > 1) continue;
       const sz = Math.max(1, Math.round(P * (1 + a * 1.5) * p.s));
-      g.fillStyle = `rgba(0,0,0,${.32 * (1 - a)})`; g.fillRect(Math.round(fx + p.x * U - sz / 2), Math.round(ys(p.r) + a * RH * .3), sz, sz);
+      g.fillStyle = `rgba(0,0,0,${.32 * (1 - a)})`; g.fillRect(Math.round(fx + p.x * U - sz / 2), Math.round(ys(p.r) + a * S * .3), sz, sz);
     }
     // 별
-    g.fillStyle = "#000"; g.textAlign = "center"; g.font = `bold ${Math.round(RH * 1.05)}px "Malgun Gothic","Apple SD Gothic Neo",sans-serif`;
-    for (const s of st.R.stars) { if (s.got || s.r < rMin || s.r > rMax) continue; g.fillText("★", fx + s.x * U, ys(s.r)); }
+    g.fillStyle = "#000"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = `bold ${Math.round(Math.max(13, S * .95))}px "Malgun Gothic","Apple SD Gothic Neo",sans-serif`;
+    for (const s2 of st.R.stars) { if (s2.got || s2.r < rMin || s2.r > rMax) continue; g.fillText("★", fx + s2.x * U, ys(s2.r)); }
     // 캐릭터
     drawRunner(now, fx + st.x * U, charY);
     // 점수 팝업
     for (const p of st.pops) {
       const a = (now - p.t) / 900; if (a > 1) continue;
       g.globalAlpha = 1 - a; g.fillStyle = "#000"; g.font = "bold " + F(FSZ + 1); g.textAlign = "center";
-      g.fillText(p.text, fx + p.x * U, ys(p.r) - RH * .8 - a * RH * 1.5); g.globalAlpha = 1;
+      g.fillText(p.text, fx + p.x * U, ys(p.r) - S * .8 - a * S * 1.5); g.globalAlpha = 1;
     }
     st.pops = st.pops.filter(p => now - p.t < 900);
-    g.restore();
     // 카운트다운
     if (st.phase === "count") {
       const n = Math.ceil((st.countUntil - now) / 1000);
-      g.fillStyle = "rgba(0,0,0,.75)"; g.font = `bold ${Math.round(RH * 4)}px "Malgun Gothic",sans-serif`; g.textAlign = "center"; g.textBaseline = "middle";
-      g.fillText(String(Math.max(1, n)), fx + FC * CW / 2, top + viewH * .42);
+      g.fillStyle = "rgba(0,0,0,.75)"; g.font = `bold ${Math.round(ph * .22)}px "Malgun Gothic",sans-serif`; g.textAlign = "center"; g.textBaseline = "middle";
+      g.fillText(String(Math.max(1, n)), px + pw / 2, py + ph * .42);
     }
+    g.restore();
     // ── 고정 틀(위쪽 3행): 현황 표
     const hud = getHud();
     g.fillStyle = "#fff"; g.fillRect(0, CH, W, FR * RH);
@@ -1394,33 +1436,18 @@ function raceGame(ctx) {
       g.restore();
     }));
     g.fillStyle = "#bfbfbf"; g.fillRect(0, top - 1, W, 2);
-    // ── 머리글
-    const ac = Math.max(0, Math.floor((fx + st.x * U - HW) / CW)), rowNum = r => 50000 - r;
+    // ── 머리글 (시트는 움직이지 않음)
     g.fillStyle = "#f3f3f3"; g.fillRect(0, 0, W, CH); g.fillRect(0, CH, HW, H - CH);
     g.strokeStyle = "#d4d4d4"; g.beginPath(); g.moveTo(0, CH - .5); g.lineTo(W, CH - .5); g.moveTo(HW - .5, 0); g.lineTo(HW - .5, H);
     for (let c = 0; c <= ncol; c++) { const x = colLeft(c) + .5; g.moveTo(x, 0); g.lineTo(x, CH); }
-    for (let r = 0; r <= FR; r++) { const y = CH + r * RH + .5; g.moveTo(0, y); g.lineTo(HW, y); }
+    for (let r = 0; r <= FR + nRows; r++) { const y = CH + r * RH + .5; g.moveTo(0, y); g.lineTo(HW, y); }
     g.stroke();
-    g.font = F(FSZ); g.textAlign = "center"; g.textBaseline = "middle";
-    for (let c = 0; c < ncol; c++) {
-      if (c === ac) { g.fillStyle = "#d2d2d2"; g.fillRect(colLeft(c) + 1, 0, CW - 1, CH - 1); g.fillStyle = "#217346"; g.fillRect(colLeft(c), CH - 2, CW, 2); }
-      g.fillStyle = c === ac ? "#185c37" : "#444"; g.fillText(colName(c), colLeft(c) + CW / 2, CH / 2 + 1);
-    }
-    g.fillStyle = "#444"; for (let r = 1; r <= FR; r++) g.fillText(String(r), HW / 2, CH + (r - 1) * RH + RH / 2 + 1);
-    g.save(); g.beginPath(); g.rect(0, top, HW, viewH); g.clip();
-    const myR = Math.floor(st.dist);
-    g.strokeStyle = "#d4d4d4"; g.beginPath();
-    for (let r = rMin; r <= rMax; r++) { const y = Math.round(ys(r)) + .5; g.moveTo(0, y); g.lineTo(HW, y); }
-    g.stroke();
-    for (let r = rMin; r <= rMax; r++) {
-      const y0 = ys(r + 1);
-      if (r === myR) { g.fillStyle = "#d2d2d2"; g.fillRect(0, y0 + 1, HW - 1, RH - 1); g.fillStyle = "#217346"; g.fillRect(HW - 2, y0, 2, RH); }
-      g.fillStyle = r === myR ? "#185c37" : "#444"; g.fillText(String(rowNum(r)), HW / 2, y0 + RH / 2 + 1);
-    }
-    g.restore();
+    g.font = F(FSZ); g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#444";
+    for (let c = 0; c < ncol; c++) g.fillText(colName(c), colLeft(c) + CW / 2, CH / 2 + 1);
+    for (let r = 1; r <= FR + nRows; r++) g.fillText(String(r), HW / 2, CH + (r - 1) * RH + RH / 2 + 1);
     g.fillStyle = "#e9e9e9"; g.fillRect(0, 0, HW, CH);
-    setNameBox(colName(ac) + rowNum(myR));
-    setFormula(st.phase === "ready" ? "=SUM(B4:B50000)" : `=SUM(${Math.floor(st.dist)},${st.starPts})`);
+    setNameBox("차트 1");
+    setFormula(`=SERIES("실적",,실적추이!$B$5:$B$${Math.floor(st.dist) + 5},1)`);
   }
   function drawRunner(now, cx, fy) {
     const id = myChar || DEF_CHAR;
@@ -1447,13 +1474,13 @@ function raceGame(ctx) {
   // ── 메모 상자
   function placeNote() {
     const top = CH + FR * RH;
-    if (W >= 560) { noteEl.style.left = (colLeft(FC + 2) + 6) + "px"; noteEl.style.top = (top + 14) + "px"; noteEl.style.right = ""; }
+    if (W >= 560) { const B = box(); noteEl.style.left = (B.x + B.side + 14) + "px"; noteEl.style.top = (B.y + 6) + "px"; noteEl.style.right = ""; }
     else { noteEl.style.left = "8px"; noteEl.style.right = "8px"; noteEl.style.top = (top + 8) + "px"; noteEl.style.maxWidth = "none"; }
   }
   function memo(cls, html) { noteEl?.remove(); noteEl = document.createElement("div"); noteEl.className = "note " + cls; noteEl.innerHTML = html; cvs.parentElement.append(noteEl); placeNote(); }
   function showReady() {
     const k = TOUCH ? `화면 <b>왼쪽 / 오른쪽 절반을 누르고 있으면</b> 그쪽으로 이동` : `<kbd>←</kbd> <kbd>→</kbd> 를 <b>누르고 있으면</b> 그쪽으로 이동 (A·D도 돼요)`;
-    memo("ready", `<div class="who">메모: 시작 방법</div>· ${k}<br>· 벽(검은 칸)에 닿으면 끝<br>· ★ = 20점 × 콤보 · 놓치면 콤보 초기화<br>· 갈수록 빨라지고 길이 좁아져요<br>
+    memo("ready", `<div class="who">메모: 시작 방법</div>· ${k}<br>· 양옆 <b>선(벽)</b>에 닿으면 끝<br>· ★ = 20점 × 콤보 · 놓치면 콤보 초기화<br>· 갈수록 빨라지고 길이 좁아져요<br>
       <b>${TOUCH ? "화면을 누르면" : "Space 또는 ← → 를 누르면"}</b> 3초 후 출발<br><span style="color:#666">Esc: 일시정지 + 화면 숨기기</span>`);
   }
   function showPaused() { memo("ready", `<div class="who">메모: 일시정지</div>${TOUCH ? "화면을 누르면" : "Space 또는 ← → 를 누르면"} 3초 후 이어서 달려요<br><span style="color:#666">거리 ${Math.floor(st.dist)}m · 점수 ${score()}</span>`); }
@@ -1613,20 +1640,15 @@ function startTower() {
 function drawRacePoster(cv, scale) {
   const LW = 120, LH = 168, lo = document.createElement("canvas"); lo.width = LW; lo.height = LH;
   const g = lo.getContext("2d"), R = mulberry32(11), px = (x, y, c) => { g.fillStyle = c; g.fillRect(x, y, 1, 1); }, pick = a => a[Math.floor(R() * a.length)];
-  g.fillStyle = "#fbfbfb"; g.fillRect(0, 0, LW, LH);
-  // 구불구불한 길 + 양옆 돌 벽돌
-  const cx = y => 60 + Math.sin(y / 17) * 16 + Math.sin(y / 7) * 3, hw = y => 22 - (168 - y) * .04;
-  for (let y = 34; y < LH; y++) {
-    const c = cx(y), w = hw(y), l = Math.round(c - w + (R() - .5) * 2), r = Math.round(c + w + (R() - .5) * 2);
-    for (let x = 0; x < LW; x++) {
-      if (x >= l && x <= r) { px(x, y, (x - l) % 10 === 0 || (y % 6 === 0) ? "#eeeeee" : "#fafafa"); continue; }
-      const row = Math.floor(y / 6), off = row % 2 ? 6 : 0;
-      let col = pick(["#a3a3a3", "#9b9b9b", "#acacac", "#959595"]);
-      if (y % 6 === 5 || (x + off) % 12 === 11) col = "#6f6f6f";
-      if (x === l - 1 || x === r + 1) col = "#3c3c3c";
-      px(x, y, col);
-    }
-  }
+  g.fillStyle = "#ffffff"; g.fillRect(0, 0, LW, LH);
+  // 차트처럼: 옅은 눈금선 + 확 꺾이는 길 (꺾은선 두 줄)
+  g.fillStyle = "#ececec"; for (let y = 38; y < LH; y += 10) g.fillRect(0, y, LW, 1);
+  const pts = [[168, 60], [150, 60], [128, 38], [112, 38], [96, 70], [84, 52], [72, 74], [52, 46], [34, 58]];
+  const cx = y => { for (let i = 0; i < pts.length - 1; i++) { const [y0, x0] = pts[i], [y1, x1] = pts[i + 1]; if (y <= y0 && y >= y1) return x0 + (x1 - x0) * (y0 - y) / (y0 - y1); } return 60; };
+  const hw = y => 20 - (168 - y) * .035;
+  g.strokeStyle = "#333"; g.lineWidth = 1.3; g.lineJoin = "miter";
+  for (const sg of [-1, 1]) { g.beginPath(); pts.forEach(([y, x], i) => { const xx = x + sg * hw(y); i ? g.lineTo(xx, y) : g.moveTo(xx, y); }); g.stroke(); }
+  for (const [y] of pts.slice(1, -1)) { const c = cx(y), w = hw(y); for (const xx of [c - w, c + w]) { g.fillStyle = "#333"; g.fillRect(Math.round(xx) - 1, y - 1, 3, 3); g.fillStyle = "#fff"; g.fillRect(Math.round(xx), y, 1, 1); } }
   // 별
   const star = (x, y) => { const S = ["..X..", ".XXX.", "XXXXX", ".XXX.", "X...X"]; S.forEach((row, j) => [...row].forEach((ch, i) => { if (ch === "X") px(x + i, y + j, "#222"); })); };
   star(Math.round(cx(70)) - 2, 70); star(Math.round(cx(96) - 12), 96); star(Math.round(cx(52) + 10), 52); star(Math.round(cx(120) + 4), 120);
@@ -1663,7 +1685,7 @@ function renderRacePoster() {
         <p class="sub">구불구불한 길을 벽에 닿지 않고 최대한 멀리! 가는 길의 ★을 놓치지 말고 콤보를 이어가세요</p>
         <table class="ht">
           <tr><th>조작</th><td><kbd>←</kbd> <kbd>→</kbd> 를 <b>누르고 있으면</b> 그쪽으로 미끄러지듯 이동<br><span class="m">A·D 키도 돼요 · 폰은 화면 <b>왼쪽 / 오른쪽 절반을 누르고 있기</b></span></td></tr>
-          <tr><th>규칙</th><td>· 양옆 <b>벽(검은 칸)</b>에 닿으면 끝<br>· 갈수록 <b>빨라지고</b> 길이 <b>좁아져요</b><br>· 판마다 길 모양이 바뀌어요</td></tr>
+          <tr><th>규칙</th><td>· 양옆 <b>선(벽)</b>에 닿으면 끝<br>· 길이 <b>확 꺾이기도</b> 하고, 앞은 조금만 보여요<br>· 갈수록 <b>빨라지고</b> 길이 <b>좁아져요</b> · 판마다 길 모양이 바뀌어요</td></tr>
           <tr><th>점수</th><td>· 달린 거리 <b>1m = 1점</b><br>· <b>★ = 20점 × 콤보</b> (2콤보 40점, 3콤보 60점 … 최대 200점)<br>· ★을 <b>놓치면 콤보 초기화</b> — 벽 쪽 별도 놓치지 마세요</td></tr>
           <tr><th>기록</th><td>개인 <b>최고 점수</b>만 순위에 올라가요 · 전체 순위는 [순위집계] 시트</td></tr>
           <tr><th>숨기기</th><td><kbd>Esc</kbd>를 누르면 <b>일시정지</b>되고 평범한 실적 표로 바뀌어요. 다시 돌아오면 3·2·1 후 이어서 달려요</td></tr>
