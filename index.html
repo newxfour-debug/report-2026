@@ -434,6 +434,43 @@ function dirFrames(id) {
   };
 }
  
+/* ---------------- 달리기 그림: 뒷모습 + 왼쪽/오른쪽 대각선 뒷모습 (각 2프레임) ---------------- */
+const runCache = {};
+function runFrames(id) {
+  if (runCache[id]) return runCache[id];
+  const c = charById(id), up = dirFrames(id).up[0], body = up.slice(0, 13);
+  const L = c.legs || LEGS;
+  const q = ((L.stand[1] || "").replace(/[o.]/g, "")[0]) || "a";          // 다리 색
+  const leg = s => s.replace(/a/g, q);
+  // 뒤에서 본 달리기 다리: 한 발씩 번갈아 들어 올림
+  const LEG = [
+    [leg("....oaaaaaao...."), leg("....oao..ooo...."), "....ooo........."],
+    [leg("....oaaaaaao...."), leg("....ooo..oao...."), ".........ooo...."],
+  ];
+  const shift = (row, n) => n > 0 ? ".".repeat(n) + row.slice(0, 16 - n) : row.slice(-n) + ".".repeat(-n);
+  const set = (rows, r, col, ch) => { rows[r] = rows[r].slice(0, col) + ch + rows[r].slice(col + 1); };
+  // 오른쪽 대각선: 머리를 오른쪽으로 1칸, 오른쪽 귀 끝·볼이 살짝 보이게, 몸은 그대로(기울어진 느낌)
+  const diag = dir => {
+    const rows = body.map((r, i) => i <= 10 ? shift(r, dir) : r);
+    // 얼굴 쪽 가장자리: 볼터치와 눈 끝이 살짝 보임
+    const edge = dir > 0 ? 12 : 3;
+    const fur = c.backFill || "a";
+    if (rows[8][edge] === fur) set(rows, 8, edge, "p");
+    if (rows[6][edge] === fur && !c.backFill) set(rows, 6, edge, "k");
+    if (rows[7][edge] === fur && !c.backFill) set(rows, 7, edge, "k");
+    // 몸통 한쪽에 배 색이 살짝 보임
+    for (const r of [11, 12]) { const x = dir > 0 ? 10 : 5; if (rows[r][x] === "a") set(rows, r, x, "b"); }
+    return rows;
+  };
+  const shiftLegs = (legs, n) => legs.map(r => shift(r, n));
+  const R = diag(1), Lf = diag(-1);
+  return runCache[id] = {
+    back: LEG.map(l => [...body, ...l]),
+    right: LEG.map(l => [...R, ...shiftLegs(l, 1)]),
+    left: LEG.map(l => [...Lf, ...shiftLegs(l, -1)]),
+  };
+}
+ 
 let myChar = validChar(store.get("xlarc-char")) ? store.get("xlarc-char") : null;
  
 function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -1034,28 +1071,355 @@ function roomView() {
 }
  
 /* =====================================================================
+   🏃 퇴근길 질주 (레이싱) — 구불구불한 길을 벽에 닿지 않고 최대한 멀리
+   - 길 폭은 10칸 기준의 '단위'로 계산 (화면 크기가 달라도 난이도는 같음)
+   - 1행 = 1m, 1m = 1점, ★ = 20점 × 콤보(최대 10배)
+   ===================================================================== */
+const RACE = { FIELD: 10, START_W: 5.2, MIN_W: 2.5, STAR_PTS: 20, COMBO_MAX: 10, AX: 40, MAXV: 7, FRIC: 32, HB: .28 };
+const raceSpeed = d => 6 + Math.min(10, d / 60);                                // 초당 m (=행)
+const raceWidth = d => Math.max(RACE.MIN_W, RACE.START_W - d * .0043) + Math.sin(d / 37) * .25;
+// 길 만들기: 커브가 캐릭터의 좌우 이동 능력을 넘지 않게 제한 → 항상 통과 가능
+function makeRoad(seed) {
+  const R = mulberry32(seed >>> 0), road = [], stars = [];
+  const G = { c: RACE.FIELD / 2, cv: 0, ct: RACE.FIELD / 2, nextT: 30, nextStar: 26 };
+  const ensure = upto => {
+    while (road.length <= upto) {
+      const r = road.length, v = raceSpeed(r), w = Math.max(RACE.MIN_W - .1, raceWidth(r)), half = w / 2;
+      const lo = half + .35, hi = RACE.FIELD - half - .35;
+      if (r >= G.nextT) { G.ct = lo + R() * (hi - lo); G.nextT = r + 12 + R() * 28; }
+      if (r < 30) G.ct = RACE.FIELD / 2;
+      const slopeMax = Math.min(.5, .55 * RACE.MAXV / v);                   // 한 행에 움직일 수 있는 최대 칸
+      const acc = .5 * RACE.AX / (v * v);                                       // 커브 방향을 바꾸는 속도 한계
+      const want = Math.max(-slopeMax, Math.min(slopeMax, (G.ct - G.c) * .12));
+      G.cv += Math.max(-acc, Math.min(acc, want - G.cv));
+      const nc = Math.max(lo, Math.min(hi, G.c + G.cv)); if (nc === lo || nc === hi) G.cv = 0; G.c = nc;
+      const j = r < 24 ? 0 : .34;                                               // 울퉁불퉁한 벽
+      road.push({ l: G.c - half + (R() - .5) * j, r: G.c + half + (R() - .5) * j });
+      if (r >= G.nextStar) {
+        const k = R(), x = k < .4 ? G.c + (R() - .5) * .6 : k < .7 ? G.c - half + .6 : G.c + half - .6;
+        stars.push({ r: r + .5, x, got: false, missed: false });
+        G.nextStar = r + 16 + Math.floor(R() * 14);
+      }
+    }
+  };
+  ensure(120);
+  return { road, stars, ensure };
+}
+ 
+function raceGame(ctx) {
+  const { onFinish, getHud, setStatus, setNameBox, setFormula, onNav } = ctx;
+  const FR = 3;
+  let cvs = null, g, W = 0, H = 0, dpr = 1, CW = 72, RH = 22, HW = 36, CH = 22, P = 3, Z = 1, FSZ = 12, FC = 10;
+  let st = null, raf = 0, last = 0, noteEl = null, mounted = false;
+  const keys = { L: false, R: false }, ptrs = new Map();
+  function newRun() {
+    const seed = (Math.random() * 2 ** 31) | 0;
+    st = { phase: "ready", seed, R: makeRoad(seed), dist: 0, x: RACE.FIELD / 2, vx: 0, starPts: 0, stars: 0, combo: 0, maxCombo: 0,
+      dur: 0, runT: 0, pops: [], spark: 0, crashAt: 0, countUntil: 0, missFlash: 0, noteExtra: null };
+    noteEl?.remove(); noteEl = null;
+    if (cvs) showReady();
+  }
+  const score = () => Math.floor(st.dist) + st.starPts;
+  function layout() {
+    const w = cvs.clientWidth, h = cvs.clientHeight, nw = Math.round(w * dpr), nh = Math.round(h * dpr);
+    if (cvs.width !== nw || cvs.height !== nh) { cvs.width = nw; cvs.height = nh; }
+    W = w; H = h;
+    const mobile = w < 560;
+    Z = bigMode ? 1 : (mobile ? .8 : .7);
+    HW = Math.round((mobile ? 30 : 36) * Z); RH = Math.round((mobile ? 20 : 22) * Z); CH = RH;
+    CW = Math.round((mobile ? Math.max(38, Math.floor((w - 30) / 8.3)) : 72) * Z);
+    FC = mobile ? 8 : 10;                                    // 길이 차지하는 열 수
+    P = bigMode ? (mobile ? 2 : 3) : 2;
+    FSZ = Math.max(9, Math.round(RH * .56));
+  }
+  const colLeft = c => HW + c * CW;
+  const F = sz => `${sz}px "Malgun Gothic","Apple SD Gothic Neo",sans-serif`;
+  // ── 시작/정지
+  function start(now) { st.phase = "count"; st.countUntil = now + 3000; noteEl?.remove(); noteEl = null; setStatus("준비…"); }
+  function pause(now) {
+    if (st.phase !== "run" && st.phase !== "count") return;
+    st.phase = "paused"; keys.L = keys.R = false; ptrs.clear();
+    setStatus("일시정지");
+    if (cvs) showPaused();
+  }
+  function resume(now) { if (st.phase === "paused") { noteEl?.remove(); noteEl = null; st.phase = "count"; st.countUntil = now + 3000; setStatus("3초 후 계속…"); } }
+  function crash(now) {
+    st.phase = "crash"; st.crashAt = now; st.vx = 0;
+    navigator.vibrate?.([80, 40, 120]); setStatus("충돌!");
+    setTimeout(() => {
+      if (!st || st.phase !== "crash") return;
+      st.phase = "done"; st.doneAt = performance.now();
+      const res = { score: score(), dist: Math.floor(st.dist), stars: st.stars, combo: st.maxCombo, dur: Math.round(st.dur) };
+      st.result = res; showResult(); onFinish(res);
+    }, 950);
+  }
+  // ── 매 프레임
+  function step(now, dt) {
+    if (st.phase === "count" && now >= st.countUntil) { st.phase = "run"; setStatus("주행 중"); }
+    if (st.phase !== "run") return;
+    st.dur += dt * 1000; st.runT += dt;
+    const dir = (keys.R || [...ptrs.values()].some(v => v > 0) ? 1 : 0) - (keys.L || [...ptrs.values()].some(v => v < 0) ? 1 : 0);
+    if (dir) st.vx += dir * RACE.AX * dt;
+    else st.vx -= Math.sign(st.vx) * Math.min(Math.abs(st.vx), RACE.FRIC * dt);
+    st.vx = Math.max(-RACE.MAXV, Math.min(RACE.MAXV, st.vx));
+    st.x = Math.max(0, Math.min(RACE.FIELD, st.x + st.vx * dt));
+    const ramp = Math.min(1, st.runT / .8);
+    st.dist += raceSpeed(st.dist) * ramp * dt;
+    st.R.ensure(Math.ceil(st.dist) + 80);
+    // 충돌: 캐릭터 발이 있는 행들
+    for (const k of [Math.floor(st.dist), Math.floor(st.dist + .45)]) {
+      const rd = st.R.road[k]; if (!rd) continue;
+      if (st.x - RACE.HB < rd.l || st.x + RACE.HB > rd.r) { crash(now); return; }
+    }
+    // 별 먹기 / 놓치기
+    for (const s of st.R.stars) {
+      if (s.got || s.missed || s.r > st.dist + 3) continue;
+      if (Math.abs(s.r - (st.dist + .45)) < .6 && Math.abs(s.x - st.x) < .58) {
+        s.got = true; st.combo++; st.maxCombo = Math.max(st.maxCombo, st.combo); st.stars++;
+        const pts = RACE.STAR_PTS * Math.min(st.combo, RACE.COMBO_MAX); st.starPts += pts;
+        st.pops.push({ x: s.x, r: s.r, t: now, text: `+${pts}${st.combo > 1 ? ` · ${st.combo}콤보` : ""}` });
+        if ([5, 10, 20, 30, 50].includes(st.combo)) st.spark = now;
+        navigator.vibrate?.(12);
+      } else if (s.r < st.dist - .8) {
+        s.missed = true;
+        if (st.combo > 0) { st.combo = 0; st.missFlash = now; setStatus("콤보 끊김"); setTimeout(() => { if (st?.phase === "run") setStatus("주행 중"); }, 900); }
+      }
+    }
+  }
+  function draw(now) {
+    layout();
+    const dt = Math.min(.05, (now - last) / 1000); last = now;
+    step(now, dt);
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.fillStyle = "#fff"; g.fillRect(0, 0, W, H);
+    const top = CH + FR * RH, viewH = H - top;
+    const fx = colLeft(1), U = FC * CW / RACE.FIELD;           // 1단위 = 몇 px
+    const charY = top + viewH * .76;
+    const ys = r => charY - (r - st.dist) * RH;                 // 세계 행 → 화면 y
+    const rMin = Math.floor(st.dist - (H - charY) / RH) - 1, rMax = Math.ceil(st.dist + (charY - top) / RH) + 1;
+    st.R.ensure(rMax + 5);
+    const ncol = Math.ceil((W - HW) / CW) + 1;
+    g.save(); g.beginPath(); g.rect(HW, top, W - HW, viewH); g.clip();
+    // 격자선 (행이 위에서 아래로 흘러감)
+    g.strokeStyle = "#e1e1e1"; g.lineWidth = 1; g.beginPath();
+    for (let r = rMin; r <= rMax; r++) { const y = Math.round(ys(r)) + .5; g.moveTo(HW, y); g.lineTo(W, y); }
+    for (let c = 0; c <= ncol; c++) { const x = colLeft(c) + .5; g.moveTo(x, top); g.lineTo(x, H); }
+    g.stroke();
+    // 벽 (검은 벽돌)
+    for (let r = Math.max(0, rMin); r <= rMax; r++) {
+      const rd = st.R.road[r]; if (!rd) continue;
+      const y0 = ys(r + 1), y1 = ys(r), h = y1 - y0 + .6;
+      const lx = fx + rd.l * U, rx = fx + rd.r * U, fe = fx + FC * CW;
+      g.fillStyle = "#000"; g.fillRect(fx, y0, lx - fx, h); g.fillRect(rx, y0, fe - rx, h);
+      g.fillStyle = "#5c5c5c";
+      const mid = Math.round(y0 + RH / 2);
+      if (lx - fx > 3) g.fillRect(fx, mid, lx - fx, 1);
+      if (fe - rx > 3) g.fillRect(rx, mid, fe - rx, 1);
+      const bw = CW * .5, off = (r % 2) * bw / 2;
+      for (let x = fx + off + bw / 2; x < fe; x += bw) {
+        if (x < lx - 1 || x > rx + 1) g.fillRect(Math.round(x), y0, 1, RH / 2);
+        const x2 = x + bw / 2; if (x2 < lx - 1 || x2 > rx + 1) g.fillRect(Math.round(x2), mid, 1, RH / 2);
+      }
+    }
+    // 출발선
+    if (rMin <= 0) { const y = ys(0); g.fillStyle = "#000"; for (let i = 0; i < 20; i++) if (i % 2) g.fillRect(fx + st.R.road[0].l * U + i * ((st.R.road[0].r - st.R.road[0].l) * U / 20), y - 4, (st.R.road[0].r - st.R.road[0].l) * U / 20, 4); }
+    // 거리 표시 (오른쪽 바깥 열, 표 데이터처럼)
+    g.font = F(FSZ - 1); g.fillStyle = "#888"; g.textAlign = "right"; g.textBaseline = "middle";
+    for (let r = Math.max(50, Math.ceil(rMin / 50) * 50); r <= rMax; r += 50) g.fillText(r + "m", colLeft(FC + 2) - 4, ys(r) - RH / 2);
+    // 별
+    g.fillStyle = "#000"; g.textAlign = "center"; g.font = `bold ${Math.round(RH * 1.05)}px "Malgun Gothic","Apple SD Gothic Neo",sans-serif`;
+    for (const s of st.R.stars) { if (s.got || s.r < rMin || s.r > rMax) continue; g.fillText("★", fx + s.x * U, ys(s.r)); }
+    // 캐릭터
+    drawRunner(now, fx + st.x * U, charY);
+    // 점수 팝업
+    for (const p of st.pops) {
+      const a = (now - p.t) / 900; if (a > 1) continue;
+      g.globalAlpha = 1 - a; g.fillStyle = "#000"; g.font = "bold " + F(FSZ + 1); g.textAlign = "center";
+      g.fillText(p.text, fx + p.x * U, ys(p.r) - RH * .8 - a * RH * 1.5); g.globalAlpha = 1;
+    }
+    st.pops = st.pops.filter(p => now - p.t < 900);
+    g.restore();
+    // 카운트다운
+    if (st.phase === "count") {
+      const n = Math.ceil((st.countUntil - now) / 1000);
+      g.fillStyle = "rgba(0,0,0,.75)"; g.font = `bold ${Math.round(RH * 4)}px "Malgun Gothic",sans-serif`; g.textAlign = "center"; g.textBaseline = "middle";
+      g.fillText(String(Math.max(1, n)), fx + FC * CW / 2, top + viewH * .42);
+    }
+    // ── 고정 틀(위쪽 3행): 현황 표
+    const hud = getHud();
+    g.fillStyle = "#fff"; g.fillRect(0, CH, W, FR * RH);
+    const vals = [
+      ["실적 추이 (단위: m · 점)", "", "", "", "", "", "", ""],
+      ["구분", "거리(m)", "점수", "별", "콤보", "최고콤보", "내 최고", "1위"],
+      ["값", String(Math.floor(st.dist)), String(score()), String(st.stars), String(st.combo), String(st.maxCombo), hud.best != null ? String(hud.best) : "-", hud.top != null ? `${hud.top}` : "-"],
+    ];
+    g.strokeStyle = "#e1e1e1"; g.beginPath();
+    for (let r = 0; r <= FR; r++) { const y = CH + r * RH + .5; g.moveTo(HW, y); g.lineTo(W, y); }
+    for (let c = 0; c <= ncol; c++) { const x = colLeft(c) + .5; g.moveTo(x, CH); g.lineTo(x, top); }
+    g.stroke();
+    g.fillStyle = "#f2f2f2"; g.fillRect(colLeft(0) + 1, CH + RH + 1, colLeft(8) - colLeft(0) - 1, RH - 1);
+    if (now - st.missFlash < 600) { g.fillStyle = "#ffd7d7"; g.fillRect(colLeft(4) + 1, CH + 2 * RH + 1, CW - 1, RH - 1); }
+    vals.forEach((row, r) => row.forEach((v, c) => {
+      if (!v) return;
+      g.save(); g.beginPath(); g.rect(colLeft(c), CH + r * RH, r === 0 ? CW * 5 : CW, RH); g.clip();
+      g.fillStyle = "#000"; g.font = `${r <= 1 ? "bold " : ""}${r === 0 ? FSZ + 1 : FSZ}px "Malgun Gothic","Apple SD Gothic Neo",sans-serif`;
+      const right = r === 2 && c > 0; g.textAlign = right ? "right" : "left"; g.textBaseline = "middle";
+      g.fillText(v, right ? colLeft(c + 1) - 4 : colLeft(c) + 4, CH + r * RH + RH / 2);
+      g.restore();
+    }));
+    g.fillStyle = "#bfbfbf"; g.fillRect(0, top - 1, W, 2);
+    // ── 머리글
+    const ac = Math.max(0, Math.floor((fx + st.x * U - HW) / CW)), rowNum = r => 50000 - r;
+    g.fillStyle = "#f3f3f3"; g.fillRect(0, 0, W, CH); g.fillRect(0, CH, HW, H - CH);
+    g.strokeStyle = "#d4d4d4"; g.beginPath(); g.moveTo(0, CH - .5); g.lineTo(W, CH - .5); g.moveTo(HW - .5, 0); g.lineTo(HW - .5, H);
+    for (let c = 0; c <= ncol; c++) { const x = colLeft(c) + .5; g.moveTo(x, 0); g.lineTo(x, CH); }
+    for (let r = 0; r <= FR; r++) { const y = CH + r * RH + .5; g.moveTo(0, y); g.lineTo(HW, y); }
+    g.stroke();
+    g.font = F(FSZ); g.textAlign = "center"; g.textBaseline = "middle";
+    for (let c = 0; c < ncol; c++) {
+      if (c === ac) { g.fillStyle = "#d2d2d2"; g.fillRect(colLeft(c) + 1, 0, CW - 1, CH - 1); g.fillStyle = "#217346"; g.fillRect(colLeft(c), CH - 2, CW, 2); }
+      g.fillStyle = c === ac ? "#185c37" : "#444"; g.fillText(colName(c), colLeft(c) + CW / 2, CH / 2 + 1);
+    }
+    g.fillStyle = "#444"; for (let r = 1; r <= FR; r++) g.fillText(String(r), HW / 2, CH + (r - 1) * RH + RH / 2 + 1);
+    g.save(); g.beginPath(); g.rect(0, top, HW, viewH); g.clip();
+    const myR = Math.floor(st.dist);
+    g.strokeStyle = "#d4d4d4"; g.beginPath();
+    for (let r = rMin; r <= rMax; r++) { const y = Math.round(ys(r)) + .5; g.moveTo(0, y); g.lineTo(HW, y); }
+    g.stroke();
+    for (let r = rMin; r <= rMax; r++) {
+      const y0 = ys(r + 1);
+      if (r === myR) { g.fillStyle = "#d2d2d2"; g.fillRect(0, y0 + 1, HW - 1, RH - 1); g.fillStyle = "#217346"; g.fillRect(HW - 2, y0, 2, RH); }
+      g.fillStyle = r === myR ? "#185c37" : "#444"; g.fillText(String(rowNum(r)), HW / 2, y0 + RH / 2 + 1);
+    }
+    g.restore();
+    g.fillStyle = "#e9e9e9"; g.fillRect(0, 0, HW, CH);
+    setNameBox(colName(ac) + rowNum(myR));
+    setFormula(st.phase === "ready" ? "=SUM(B4:B50000)" : `=SUM(${Math.floor(st.dist)},${st.starPts})`);
+  }
+  function drawRunner(now, cx, fy) {
+    const id = myChar || DEF_CHAR;
+    let rows, ox = 0, oy = 0;
+    if (st.phase === "crash" || st.phase === "done") {   // 부딪힘: 뒤돌아 휘청 + 별
+      const k = Math.min(1, (now - st.crashAt) / 900);
+      rows = dirFrames(id).down[0]; ox = Math.sin(k * 30) * 3 * (1 - k);
+      g.fillStyle = "#000"; g.font = `bold ${RH}px sans-serif`; g.textAlign = "center";
+      const a = now / 110; g.fillText("*", cx + Math.cos(a) * P * 7, fy - 17 * P + Math.sin(a) * 3); g.fillText("*", cx - Math.cos(a) * P * 7, fy - 17 * P - Math.sin(a) * 3);
+    } else {
+      const F2 = runFrames(id), d = st.vx > 1.2 ? "right" : st.vx < -1.2 ? "left" : "back";
+      const moving = st.phase === "run";
+      const per = 900 / Math.max(5, raceSpeed(st.dist)), f = moving ? Math.floor(now / per) % 2 : 0;
+      rows = F2[d][f]; oy = moving && f ? -1 : 0;
+    }
+    g.fillStyle = "rgba(0,0,0,.18)"; g.beginPath(); g.ellipse(cx, fy, 6 * P, 1.6 * P, 0, 0, Math.PI * 2); g.fill();
+    drawPixels(g, rows, Math.round(cx - 8 * P + ox), Math.round(fy - 16 * P + oy), P, palOf(id));
+    if (now - st.spark < 700) {   // 콤보 반짝임
+      const k = (now - st.spark) / 700; g.fillStyle = "#000"; g.font = `bold ${Math.round(RH * .9)}px sans-serif`; g.textAlign = "center";
+      for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + k * 2; g.globalAlpha = 1 - k; g.fillText("✦", cx + Math.cos(a) * (10 + k * 22) * P / 2, fy - 8 * P + Math.sin(a) * (10 + k * 22) * P / 2); }
+      g.globalAlpha = 1;
+    }
+  }
+  // ── 메모 상자
+  function placeNote() {
+    const top = CH + FR * RH;
+    if (W >= 560) { noteEl.style.left = (colLeft(FC + 2) + 6) + "px"; noteEl.style.top = (top + 14) + "px"; noteEl.style.right = ""; }
+    else { noteEl.style.left = "8px"; noteEl.style.right = "8px"; noteEl.style.top = (top + 8) + "px"; noteEl.style.maxWidth = "none"; }
+  }
+  function memo(cls, html) { noteEl?.remove(); noteEl = document.createElement("div"); noteEl.className = "note " + cls; noteEl.innerHTML = html; cvs.parentElement.append(noteEl); placeNote(); }
+  function showReady() {
+    const k = TOUCH ? `화면 <b>왼쪽 / 오른쪽 절반을 누르고 있으면</b> 그쪽으로 이동` : `<kbd>←</kbd> <kbd>→</kbd> 를 <b>누르고 있으면</b> 그쪽으로 이동 (A·D도 돼요)`;
+    memo("ready", `<div class="who">메모: 시작 방법</div>· ${k}<br>· 벽(검은 칸)에 닿으면 끝<br>· ★ = 20점 × 콤보 · 놓치면 콤보 초기화<br>· 갈수록 빨라지고 길이 좁아져요<br>
+      <b>${TOUCH ? "화면을 누르면" : "Space 또는 ← → 를 누르면"}</b> 3초 후 출발<br><span style="color:#666">Esc: 일시정지 + 화면 숨기기</span>`);
+  }
+  function showPaused() { memo("ready", `<div class="who">메모: 일시정지</div>${TOUCH ? "화면을 누르면" : "Space 또는 ← → 를 누르면"} 3초 후 이어서 달려요<br><span style="color:#666">거리 ${Math.floor(st.dist)}m · 점수 ${score()}</span>`); }
+  function showResult() {
+    const r = st.result;
+    memo("", `<div class="who">메모: 결과</div>점수 <b>${r.score.toLocaleString("ko-KR")}점</b><br>거리 ${r.dist}m · 별 ${r.stars}개 · 최고 ${r.combo}콤보${st.noteExtra ? "<br>" + st.noteExtra : ""}
+      <div class="nbtn"><button data-n="again">다시 하기</button><button data-n="rank">순위 보기</button><button data-n="poster">처음 화면</button></div>
+      <span style="color:#666">${TOUCH ? "화면을 눌러도" : "Space 키로도"} 다시 시작</span>`);
+    noteEl.onclick = e => { const b = e.target.closest("[data-n]"); if (!b) return; if (b.dataset.n === "again") newRun(); else onNav?.(b.dataset.n); };
+  }
+  // ── 입력
+  const kick = now => {   // 출발/재개/다시하기
+    if (st.phase === "ready") start(now);
+    else if (st.phase === "paused") resume(now);
+    else if (st.phase === "done" && now - st.doneAt > 600) { newRun(); }
+  };
+  const onKey = e => {
+    if (e.target.tagName === "INPUT") return;
+    const L = e.code === "ArrowLeft" || e.code === "KeyA", R = e.code === "ArrowRight" || e.code === "KeyD";
+    if (L || R || e.code === "Space") e.preventDefault();
+    if (L) keys.L = true; if (R) keys.R = true;
+    if ((L || R || e.code === "Space") && !e.repeat) kick(performance.now());
+  };
+  const onUp = e => { if (e.code === "ArrowLeft" || e.code === "KeyA") keys.L = false; if (e.code === "ArrowRight" || e.code === "KeyD") keys.R = false; };
+  const onBlur = () => { keys.L = keys.R = false; ptrs.clear(); pause(performance.now()); };
+  const onVis = () => { if (document.hidden) onBlur(); };
+  function loop(now) { raf = requestAnimationFrame(loop); draw(now); }
+  return {
+    mount(sheet) {
+      sheet.innerHTML = ""; cvs = document.createElement("canvas"); sheet.append(cvs);
+      g = cvs.getContext("2d"); dpr = Math.min(2, devicePixelRatio || 1); layout();
+      if (!st) newRun();
+      cvs.addEventListener("pointerdown", e => {
+        e.preventDefault(); const r = cvs.getBoundingClientRect();
+        ptrs.set(e.pointerId, e.clientX - r.left < r.width / 2 ? -1 : 1); cvs.setPointerCapture?.(e.pointerId);
+        kick(performance.now());
+      });
+      const up = e => ptrs.delete(e.pointerId);
+      cvs.addEventListener("pointerup", up); cvs.addEventListener("pointercancel", up); cvs.addEventListener("lostpointercapture", up);
+      cvs.addEventListener("contextmenu", e => e.preventDefault());
+      addEventListener("keydown", onKey); addEventListener("keyup", onUp); addEventListener("blur", onBlur); document.addEventListener("visibilitychange", onVis);
+      mounted = true; last = performance.now(); raf = requestAnimationFrame(loop);
+      // 숨겼다가 돌아오면 3·2·1 후 이어서
+      if (st.phase === "paused") resume(performance.now());
+      else if (st.phase === "ready") showReady();
+      else if (st.phase === "done") showResult();
+    },
+    unmount() {
+      if (!mounted) return; mounted = false;
+      pause(performance.now());
+      cancelAnimationFrame(raf);
+      removeEventListener("keydown", onKey); removeEventListener("keyup", onUp); removeEventListener("blur", onBlur); document.removeEventListener("visibilitychange", onVis);
+      noteEl?.remove(); noteEl = null; cvs = null;
+    },
+    active: () => !!st && (st.phase === "paused" || st.phase === "run" || st.phase === "count"),
+    reset() { st = null; },
+    note(extra) { if (!st) return; st.noteExtra = extra; if (noteEl && st.phase === "done") showResult(); },
+    _debug: () => st,   // 테스트용
+  };
+}
+ 
+/* =====================================================================
    앱: 시트 탭(업무목록 · 진행현황 · 순위집계 · Sheet1)
    ===================================================================== */
 const GAMES = [
-  { id: "tower", tab: "진행현황", name: "탑 오르기", desc: `다음 발판 쪽 키(← →)를 눌러 ${TOWER_FLOORS}층 꼭대기까지 — 빠를수록 높은 순위 (자세한 방법은 [열기])`, unit: "초", lower: true },
+  { id: "tower", tab: "tower", sheet: "진행현황", name: "탑 오르기", desc: `다음 발판 쪽 키(← →)를 눌러 ${TOWER_FLOORS}층 꼭대기까지 — 빠를수록 높은 순위 (자세한 방법은 [열기])`, lower: true,
+    fmt: v => sec(v) + "초", head: "기록(초)" },
+  { id: "race", tab: "race", sheet: "실적추이", name: "퇴근길 질주", desc: "← → 를 누르고 있으면 좌우로 이동 — 벽에 닿지 않고 멀리 갈수록, ★을 연속으로 먹을수록 고득점 (자세한 방법은 [열기])", lower: false,
+    fmt: v => Number(v).toLocaleString("ko-KR") + "점", head: "점수" },
 ];
-let DB, recs = {}, myName = store.get("xlarc-name") || "", tab = "list", prevTab = "list", game = null;
+const gameById = id => GAMES.find(g => g.id === id);
+let DB, REC = { tower: {}, race: {} }, myName = store.get("xlarc-name") || "", tab = "list", prevTab = "list", game = null, raceInst = null, rankGid = "tower";
+let recs = REC.tower;                                           // (탑 오르기 기록 — 예전 코드 호환)
  
-const myRec = () => recs[DB.uid] || null;
-function ranked() {
-  return Object.entries(recs || {}).filter(([, r]) => r && r.name && typeof r.best === "number")
-    .map(([k, r]) => ({ k, ...r })).sort((a, b) => a.best - b.best || (a.at || 0) - (b.at || 0));
+const myRec = (gid = "tower") => (REC[gid] || {})[DB.uid] || null;
+function ranked(gid = "tower") {
+  const low = gameById(gid).lower;
+  return Object.entries(REC[gid] || {}).filter(([, r]) => r && r.name && typeof r.best === "number")
+    .map(([k, r]) => ({ k, ...r })).sort((a, b) => (low ? a.best - b.best : b.best - a.best) || (a.at || 0) - (b.at || 0));
 }
+// 닉네임·캐릭터를 바꾸면 내 모든 게임 기록에도 반영
+function syncMyRecords(patch) { for (const g of GAMES) { const m = myRec(g.id); if (m && Object.keys(patch).some(k => m[k] !== patch[k])) DB.update(`arcade/${g.id}/${DB.uid}`, patch); } }
 function setStatus(t) { $("stl").textContent = t; }
 function setRight(t) { $("str").textContent = t; }
  
 function renderTabs() {
-  const tabs = [["list", "업무목록"], ["tower", "진행현황"], ["rank", "순위집계"], ["room", "회의실"], ["boss", "Sheet1"]];
+  const tabs = [["list", "업무목록"], ["tower", "진행현황"], ["race", "실적추이"], ["rank", "순위집계"], ["room", "회의실"], ["boss", "Sheet1"]];
   $("tabs").innerHTML = `<span class="nav">◀ ▶</span>${tabs.map(([id, n]) => `<button data-t="${id}" class="${tab === id ? "on" : ""}">${n}</button>`).join("")}<span class="plus">⊕</span>`;
 }
 $("tabs").onclick = e => { const b = e.target.closest("[data-t]"); if (b) go(b.dataset.t); };
 function go(t) {
-  if ((t === "tower" || t === "room") && !myName) { askName(() => go(t)); return; }
+  if ((t === "tower" || t === "race" || t === "room") && !myName) { askName(() => go(t)); return; }
   if (t === "room" && !myChar) { showCharPicker(() => go("room")); return; }
   if (game) { game.unmount(); game = null; }
   if (posterKey) { removeEventListener("keydown", posterKey); posterKey = null; }
@@ -1066,6 +1430,7 @@ function go(t) {
   const sheet = $("sheet");
   setZoom(100);
   if (t === "tower") { renderPoster(); return; }
+  if (t === "race") { if (raceInst?.active()) startRace(); else renderRacePoster(); return; }
   if (t === "room") { game = roomView(); game.mount(sheet); return; }
   else if (t === "list") renderList();
   else if (t === "rank") renderRank();
@@ -1074,7 +1439,7 @@ function go(t) {
 let posterKey = null;
 function renderPoster() {
   setStatus("준비"); $("namebox").textContent = "B2"; $("formula").textContent = "";
-  const r = ranked(), mine = myRec(), myRank = mine ? r.findIndex(x => x.k === DB.uid) + 1 : 0;
+  const r = ranked("tower"), mine = myRec("tower"), myRank = mine ? r.findIndex(x => x.k === DB.uid) + 1 : 0;
   const sheet = $("sheet");
   sheet.innerHTML = gridHTML([72, 72, 72, 72, 72, 72, 72], [], 60) + `
     <div class="pwrap"><div class="pin">
@@ -1097,7 +1462,7 @@ function renderPoster() {
   const cv = $("poster"), small = sheet.clientWidth < 560;
   drawPosterArt(cv, bigMode && !small ? 3 : 2);
   $("pstart").onclick = startTower;
-  $("prank").onclick = () => go("rank");
+  $("prank").onclick = () => { rankGid = "tower"; go("rank"); };
   $("pchar").onclick = () => { removeEventListener("keydown", posterKey); posterKey = null; showCharPicker(() => go("tower")); };
   posterKey = e => { if ((e.code === "Enter" || e.code === "Space") && !document.querySelector(".dlgbg")) { e.preventDefault(); startTower(); } };
   addEventListener("keydown", posterKey);
@@ -1110,28 +1475,126 @@ function startTower() {
   {
     game = towerGame({
       onFinish: submitTower,
-      getHud: () => { const r = ranked(); return { best: myRec()?.best, top: r[0]?.best, topName: r[0]?.name }; },
+      getHud: () => { const r = ranked("tower"); return { best: myRec("tower")?.best, top: r[0]?.best, topName: r[0]?.name }; },
       setStatus, setNameBox: v => $("namebox").textContent = v, setFormula: v => $("formula").textContent = v,
-      onNav: to => go(to === "rank" ? "rank" : "tower"),
+      onNav: to => { if (to === "rank") rankGid = "tower"; go(to === "rank" ? "rank" : "tower"); },
     });
     game.mount(sheet);
   }
 }
  
+/* ---------------- 퇴근길 질주: 포스터 화면 + 시작 ---------------- */
+function drawRacePoster(cv, scale) {
+  const LW = 120, LH = 168, lo = document.createElement("canvas"); lo.width = LW; lo.height = LH;
+  const g = lo.getContext("2d"), R = mulberry32(11), px = (x, y, c) => { g.fillStyle = c; g.fillRect(x, y, 1, 1); }, pick = a => a[Math.floor(R() * a.length)];
+  g.fillStyle = "#fbfbfb"; g.fillRect(0, 0, LW, LH);
+  // 구불구불한 길 + 양옆 돌 벽돌
+  const cx = y => 60 + Math.sin(y / 17) * 16 + Math.sin(y / 7) * 3, hw = y => 22 - (168 - y) * .04;
+  for (let y = 34; y < LH; y++) {
+    const c = cx(y), w = hw(y), l = Math.round(c - w + (R() - .5) * 2), r = Math.round(c + w + (R() - .5) * 2);
+    for (let x = 0; x < LW; x++) {
+      if (x >= l && x <= r) { px(x, y, (x - l) % 10 === 0 || (y % 6 === 0) ? "#eeeeee" : "#fafafa"); continue; }
+      const row = Math.floor(y / 6), off = row % 2 ? 6 : 0;
+      let col = pick(["#a3a3a3", "#9b9b9b", "#acacac", "#959595"]);
+      if (y % 6 === 5 || (x + off) % 12 === 11) col = "#6f6f6f";
+      if (x === l - 1 || x === r + 1) col = "#3c3c3c";
+      px(x, y, col);
+    }
+  }
+  // 별
+  const star = (x, y) => { const S = ["..X..", ".XXX.", "XXXXX", ".XXX.", "X...X"]; S.forEach((row, j) => [...row].forEach((ch, i) => { if (ch === "X") px(x + i, y + j, "#222"); })); };
+  star(Math.round(cx(70)) - 2, 70); star(Math.round(cx(96) - 12), 96); star(Math.round(cx(52) + 10), 52); star(Math.round(cx(120) + 4), 120);
+  // 캐릭터 (뒷모습으로 달리기) + 속도선
+  const F = runFrames(myChar || DEF_CHAR).right[0], PAL = palOf(myChar || DEF_CHAR);
+  const ox = Math.round(cx(140)) - 6, oy = 134;
+  F.forEach((row, r) => [...row].forEach((ch, c) => { const col = PAL[ch]; if (col) px(ox + c, oy + r, col); }));
+  g.fillStyle = "#9a9a9a"; for (const [a, b, w] of [[ox - 6, oy + 18, 3], [ox + 18, oy + 17, 3], [ox + 4, oy + 19, 2], [ox - 2, oy + 21, 4]]) g.fillRect(a, b, 1, w);
+  // 제목 (블록 글자)
+  const title = (text, y, size, fill, edge) => {
+    const t = document.createElement("canvas"); t.width = LW; t.height = size + 8;
+    const tg = t.getContext("2d"); tg.font = `900 ${size}px "Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif`; tg.textAlign = "center"; tg.textBaseline = "top";
+    tg.fillStyle = "#000"; tg.fillText(text, LW / 2, 2);
+    const d = tg.getImageData(0, 0, t.width, t.height).data, on = (x, y) => x >= 0 && y >= 0 && x < t.width && y < t.height && d[(y * t.width + x) * 4 + 3] > 110;
+    for (let yy = 0; yy < t.height; yy++) for (let xx = 0; xx < t.width; xx++) {
+      if (on(xx, yy)) continue;
+      if (on(xx - 2, yy - 2) || on(xx - 1, yy - 2) || on(xx - 2, yy - 1)) px(xx, y + yy, "#4a4a4a");
+      else if (on(xx - 1, yy) || on(xx + 1, yy) || on(xx, yy - 1) || on(xx, yy + 1) || on(xx - 1, yy - 1)) px(xx, y + yy, edge);
+    }
+    for (let yy = 0; yy < t.height; yy++) for (let xx = 0; xx < t.width; xx++) if (on(xx, yy)) px(xx, y + yy, yy < 4 + size * .35 ? fill[0] : pick(fill.slice(1)));
+  };
+  title("퇴근길 질주", 5, 20, ["#d9d9d9", "#b3b3b3", "#a8a8a8", "#bcbcbc"], "#2b2b2b");
+  cv.width = LW * scale; cv.height = LH * scale;
+  const cg = cv.getContext("2d"); cg.imageSmoothingEnabled = false; cg.drawImage(lo, 0, 0, LW * scale, LH * scale);
+}
+function renderRacePoster() {
+  setStatus("준비"); $("namebox").textContent = "B2"; $("formula").textContent = "";
+  const r = ranked("race"), mine = myRec("race"), myRank = mine ? r.findIndex(x => x.k === DB.uid) + 1 : 0, sheet = $("sheet");
+  sheet.innerHTML = gridHTML([72, 72, 72, 72, 72, 72, 72], [], 60) + `
+    <div class="pwrap"><div class="pin">
+      <div class="pobj"><canvas id="poster"></canvas></div>
+      <div class="howto">
+        <h2>퇴근길 질주</h2>
+        <p class="sub">구불구불한 길을 벽에 닿지 않고 최대한 멀리! 가는 길의 ★을 놓치지 말고 콤보를 이어가세요</p>
+        <table class="ht">
+          <tr><th>조작</th><td><kbd>←</kbd> <kbd>→</kbd> 를 <b>누르고 있으면</b> 그쪽으로 미끄러지듯 이동<br><span class="m">A·D 키도 돼요 · 폰은 화면 <b>왼쪽 / 오른쪽 절반을 누르고 있기</b></span></td></tr>
+          <tr><th>규칙</th><td>· 양옆 <b>벽(검은 칸)</b>에 닿으면 끝<br>· 갈수록 <b>빨라지고</b> 길이 <b>좁아져요</b><br>· 판마다 길 모양이 바뀌어요</td></tr>
+          <tr><th>점수</th><td>· 달린 거리 <b>1m = 1점</b><br>· <b>★ = 20점 × 콤보</b> (2콤보 40점, 3콤보 60점 … 최대 200점)<br>· ★을 <b>놓치면 콤보 초기화</b> — 벽 쪽 별도 놓치지 마세요</td></tr>
+          <tr><th>기록</th><td>개인 <b>최고 점수</b>만 순위에 올라가요 · 전체 순위는 [순위집계] 시트</td></tr>
+          <tr><th>숨기기</th><td><kbd>Esc</kbd>를 누르면 <b>일시정지</b>되고 평범한 실적 표로 바뀌어요. 다시 돌아오면 3·2·1 후 이어서 달려요</td></tr>
+        </table>
+        <div class="mystat">${mine ? `내 최고 <b>${mine.best.toLocaleString("ko-KR")}점</b> · 전체 <b>${myRank}위</b> / ${r.length}명` : "아직 내 기록이 없어요"}${r[0] ? ` &nbsp;|&nbsp; 1위 <b>${r[0].best.toLocaleString("ko-KR")}점</b> (${esc(r[0].name)})` : ""}</div>
+        <div class="pchar"><img src="${charIcon(myChar || DEF_CHAR, 3)}" alt=""><div><span class="m">내 캐릭터</span><br><b>${esc(charById(myChar || DEF_CHAR).name)}</b></div><button id="pchar">캐릭터 변경</button></div>
+        <div class="pbtns"><button class="mc" id="pstart">시작하기</button><button class="mc gray" id="prank">순위 보기</button></div>
+        <p class="m">${TOUCH ? "" : "Enter 또는 Space 키로도 시작할 수 있어요"}</p>
+      </div>
+    </div></div>`;
+  drawRacePoster($("poster"), bigMode && sheet.clientWidth >= 560 ? 3 : 2);
+  $("pstart").onclick = startRace;
+  $("prank").onclick = () => { rankGid = "race"; go("rank"); };
+  $("pchar").onclick = () => { removeEventListener("keydown", posterKey); posterKey = null; showCharPicker(() => go("race")); };
+  posterKey = e => { if ((e.code === "Enter" || e.code === "Space") && !document.querySelector(".dlgbg")) { e.preventDefault(); startRace(); } };
+  addEventListener("keydown", posterKey);
+}
+function startRace() {
+  setZoom(bigMode ? 100 : (($("sheet").clientWidth < 560) ? 80 : 70));
+  if (posterKey) { removeEventListener("keydown", posterKey); posterKey = null; }
+  if (!raceInst) raceInst = raceGame({
+    onFinish: submitRace,
+    getHud: () => { const r = ranked("race"); return { best: myRec("race")?.best, top: r[0]?.best, topName: r[0]?.name }; },
+    setStatus, setNameBox: v => $("namebox").textContent = v, setFormula: v => $("formula").textContent = v,
+    onNav: to => { if (to === "rank") { rankGid = "race"; go("rank"); } else { raceInst.reset(); go("race"); } },
+  });
+  game = raceInst; game.mount($("sheet"));
+  if (DB.mode === "local") window.__race = () => raceInst._debug();   // 로컬 테스트용 (실제 사이트에서는 없음)
+}
+async function submitRace(res) {
+  const prev = myRec("race")?.best, better = prev == null || res.score > prev;
+  let extra = better ? (prev == null ? "<b>첫 기록 등록</b>" : `<b>신기록!</b> (이전 ${prev.toLocaleString("ko-KR")}점)`) : `내 최고 ${prev.toLocaleString("ko-KR")}점`;
+  if (better && res.dur >= 1000) {
+    try { await DB.set(`arcade/race/${DB.uid}`, { uid: DB.uid, name: myName, ch: myChar || DEF_CHAR, best: res.score, dist: res.dist, stars: res.stars, combo: res.combo, dur: res.dur, at: DB.now() }); }
+    catch (e) { extra = "기록 저장 실패"; }
+    const r = ranked("race"), i = r.findIndex(x => x.k === DB.uid);
+    if (i >= 0) extra += `<br>전체 <b>${i + 1}위</b> / ${r.length}명`;
+  }
+  raceInst?.note(extra);
+}
+ 
 // 업무목록: 게임 목록 + 닉네임
 function renderList() {
   setStatus("준비");
-  const r = ranked(), mine = myRec(), myRank = mine ? r.findIndex(x => x.k === DB.uid) + 1 : 0;
   const rows = [
     [{ v: "업무 목록", c: "t" }],
     [{ v: "※ 항목을 누르면 해당 시트로 이동합니다.  Esc 키: 화면 전환(Sheet1)", c: "mute", span: 5 }],
     [],
     [{ v: "항목", c: "h" }, { v: "내용", c: "h" }, { v: "내 최고", c: "h r" }, { v: "내 순위", c: "h r" }, { v: "1위", c: "h r" }, { v: "1위 담당", c: "h" }, { v: "", c: "h" }],
-    ...GAMES.map(gm => [
-      { v: gm.name, c: "lnk b", a: "open:" + gm.id }, { v: gm.desc, c: "wrap" },
-      { v: mine ? sec(mine.best) : "-", c: "r" }, { v: myRank ? `${myRank} / ${r.length}` : "-", c: "r" },
-      { v: r[0] ? sec(r[0].best) : "-", c: "r" }, { v: r[0]?.name || "-" }, { html: `<button data-a="open:${gm.id}">열기</button>`, c: "btn" },
-    ]),
+    ...GAMES.map(gm => {
+      const r = ranked(gm.id), mine = myRec(gm.id), myRank = mine ? r.findIndex(x => x.k === DB.uid) + 1 : 0;
+      return [
+        { v: gm.name, c: "lnk b", a: "open:" + gm.id }, { v: gm.desc, c: "wrap" },
+        { v: mine ? gm.fmt(mine.best) : "-", c: "r" }, { v: myRank ? `${myRank} / ${r.length}` : "-", c: "r" },
+        { v: r[0] ? gm.fmt(r[0].best) : "-", c: "r" }, { v: r[0]?.name || "-" }, { html: `<button data-a="open:${gm.id}">열기</button>`, c: "btn" },
+      ];
+    }),
     [{ v: "회의실", c: "lnk b", a: "open:room" }, { v: "접속한 사람들의 캐릭터가 돌아다니며 대화하는 공간 — 방향키·클릭으로 이동, 수식 입력줄에 입력해서 대화", c: "wrap" }, "", "", "", "", { html: `<button data-a="open:room">열기</button>`, c: "btn" }],
     [{ v: "(추가 예정)", c: "mute" }, { v: "", c: "mute" }],
     [],
@@ -1140,30 +1603,35 @@ function renderList() {
     [{ v: "게임 화면 배율", c: "h" }, { v: bigMode ? "100% (크게)" : "축소 (PC 70% · 폰 80% · 기본)" }, { html: `<button data-a="size">${bigMode ? "축소" : "100%"}</button>`, c: "btn" }],
     [{ v: "캐릭터 색상", c: "h" }, { v: colorMode ? "컬러 (게임·순위표에 색 표시)" : "흑백 (회사 위장용 · 게임·순위표를 검정/회색으로)" }, { html: `<button data-a="color">${colorMode ? "흑백으로" : "컬러로"}</button>`, c: "btn" }],
     [],
-    [{ v: "기록 기준", c: "h" }, { v: `탑 ${TOWER_FLOORS}층 도달 시간 · 낮을수록 좋음 · 개인 최고 기록만 반영` }],
+    [{ v: "기록 기준", c: "h" }, { v: `탑 오르기: ${TOWER_FLOORS}층 도달 시간(낮을수록 좋음) · 퇴근길 질주: 점수(높을수록 좋음) · 개인 최고 기록만 반영`, c: "wrap" }],
   ];
-  $("sheet").innerHTML = gridHTML([110, 470, 70, 80, 70, 90, 54], rows);
-  setRight(`개수: ${r.length}`);
+  $("sheet").innerHTML = gridHTML([110, 470, 84, 80, 84, 90, 54], rows);
+  setRight(`개수: ${GAMES.length + 1}`);
 }
 // 순위집계: 리더보드
 function renderRank() {
-  const r = ranked(), me = r.findIndex(x => x.k === DB.uid);
+  const gm = gameById(rankGid), r = ranked(rankGid), me = r.findIndex(x => x.k === DB.uid), isRace = rankGid === "race";
   const top = r.slice(0, 100);
   const row = (x, i) => {
     const m = x.k === DB.uid ? " me" : "";
-    return [{ v: i + 1, c: "r" + m }, { html: `<img class="ci" src="${charIcon(x.ch)}" alt=""> ${esc(x.name)}`, c: m.trim() + (i < 3 ? " b" : "") }, { v: sec(x.best), c: "r" + m }, { v: dateStr(x.at), c: "c" + m }, { v: x.k === DB.uid ? "◀ 나" : "", c: "b" + m }];
+    return [{ v: i + 1, c: "r" + m }, { html: `<img class="ci" src="${charIcon(x.ch)}" alt=""> ${esc(x.name)}`, c: m.trim() + (i < 3 ? " b" : "") },
+      { v: isRace ? x.best.toLocaleString("ko-KR") : sec(x.best), c: "r" + m },
+      ...(isRace ? [{ v: x.dist != null ? x.dist.toLocaleString("ko-KR") : "-", c: "r" + m }, { v: x.combo ?? "-", c: "r" + m }] : []),
+      { v: dateStr(x.at), c: "c" + m }, { v: x.k === DB.uid ? "◀ 나" : "", c: "b" + m }];
   };
   const rows = [
-    [{ v: "탑 오르기 순위", c: "t", span: 2 }, { v: `${TOWER_FLOORS}층 · 단위: 초`, c: "mute", span: 3 }],
+    [{ v: gm.name + " 순위", c: "t", span: 2 }, null, { v: isRace ? "단위: 점 · 높을수록 좋음" : `${TOWER_FLOORS}층 · 단위: 초`, c: "mute", span: 3 }, null, null,
+      ...GAMES.map(g2 => ({ html: `<button data-rk="${g2.id}"${g2.id === rankGid ? ' class="pri"' : ""}>${esc(g2.name)}</button>`, c: "btn" }))],
     [],
-    [{ v: "순위", c: "h r" }, { v: "담당자", c: "h" }, { v: "기록(초)", c: "h r" }, { v: "갱신일", c: "h c" }, { v: "비고", c: "h" }],
+    [{ v: "순위", c: "h r" }, { v: "담당자", c: "h" }, { v: gm.head, c: "h r" }, ...(isRace ? [{ v: "거리(m)", c: "h r" }, { v: "최고콤보", c: "h r" }] : []), { v: "갱신일", c: "h c" }, { v: "비고", c: "h" }],
     ...top.map(row),
   ];
   if (me >= 100) rows.push([{ v: "…", c: "mute" }], row(r[me], me));
   if (!r.length) rows.push([{ v: "", c: "" }, { v: "(기록 없음)", c: "mute" }]);
-  $("sheet").innerHTML = gridHTML([56, 140, 80, 96, 70], rows);
+  $("sheet").innerHTML = gridHTML(isRace ? [56, 140, 80, 70, 70, 96, 96] : [56, 140, 80, 96, 70, 96, 96], rows);
   setStatus("준비");
-  if (r.length) setRight(`평균: ${sec(r.reduce((a, b) => a + b.best, 0) / r.length)}  개수: ${r.length}  최소값: ${sec(r[0].best)}`);
+  if (r.length) setRight(isRace ? `평균: ${Math.round(r.reduce((a, b) => a + b.best, 0) / r.length).toLocaleString("ko-KR")}  개수: ${r.length}  최대값: ${r[0].best.toLocaleString("ko-KR")}`
+                               : `평균: ${sec(r.reduce((a, b) => a + b.best, 0) / r.length)}  개수: ${r.length}  최소값: ${sec(r[0].best)}`);
 }
 // Sheet1: 숨기기용 평범한 표
 function renderBoss() {
@@ -1185,9 +1653,11 @@ function renderBoss() {
   setRight("평균: 1,987  개수: 48  합계: 95,376");
 }
 $("sheet").addEventListener("click", e => {
+  const rk = e.target.closest("[data-rk]")?.dataset.rk;
+  if (rk && tab === "rank") { rankGid = rk; renderRank(); return; }
   const a = e.target.closest("[data-a]")?.dataset.a; if (!a) return;
   if (a === "open:room") go("room");
-  else if (a.startsWith("open:")) go(GAMES.find(g => g.id === a.slice(5)).tab === "진행현황" ? "tower" : "list");
+  else if (a.startsWith("open:")) go(gameById(a.slice(5))?.tab || "list");
   else if (a === "name") askName(() => go(tab));
   else if (a === "char") showCharPicker(() => go(tab));
   else if (a === "size") { bigMode = !bigMode; store.set("xlarc-big", bigMode ? "1" : "0"); go(tab); toast(bigMode ? "게임 화면을 100%로 보여줘요" : "게임 화면을 축소해서 보여줘요"); }
@@ -1230,7 +1700,7 @@ function showCharPicker(onDone, first) {
     off();
     if (ok) {
       myChar = cur; store.set("xlarc-char", cur);
-      if (myRec() && myRec().ch !== cur) DB.update(`arcade/tower/${DB.uid}`, { ch: cur });
+      syncMyRecords({ ch: cur });
       renderWho(); toast(`캐릭터: ${charById(cur).name}`);
     }
     onDone?.();
@@ -1267,7 +1737,7 @@ function askName(after) {
       const v = bg.querySelector("#nm").value.trim().slice(0, 12);
       if (!v) { bg.querySelector("#dlgerr").textContent = "닉네임을 입력하세요."; return false; }
       myName = v; store.set("xlarc-name", v); renderWho();
-      if (myRec() && myRec().name !== v) await DB.update(`arcade/tower/${DB.uid}`, { name: v });
+      syncMyRecords({ name: v });
       after?.();
     },
   });
@@ -1291,33 +1761,37 @@ async function submitTower(ms) {
 async function adminPage() {
   tab = "admin";
   $("tabs").innerHTML = `<span class="nav">◀ ▶</span><button class="on">관리</button>`;
+  let ag = "tower";
   const draw = () => {
-    const r = ranked();
+    const r = ranked(ag), gm = gameById(ag);
     const rows = [
-      [{ v: "기록 관리 (탑 오르기)", c: "t", span: 2 }, { html: `<button data-a="reset">전체 초기화</button>`, c: "btn" }, { html: `<button data-a="chatclr">회의실 대화 비우기</button>`, c: "btn", span: 2 }],
+      [{ v: `기록 관리 (${gm.name})`, c: "t", span: 2 }, null, { html: `<button data-a="reset">전체 초기화</button>`, c: "btn" }, { html: `<button data-a="chatclr">회의실 대화 비우기</button>`, c: "btn", span: 2 }, null,
+        ...GAMES.map(g2 => ({ html: `<button data-ag="${g2.id}"${g2.id === ag ? ' class="pri"' : ""}>${esc(g2.name)}</button>`, c: "btn" }))],
       [],
-      [{ v: "순위", c: "h r" }, { v: "닉네임", c: "h" }, { v: "기록(초)", c: "h r" }, { v: "갱신일", c: "h c" }, { v: "", c: "h" }],
-      ...r.map((x, i) => [{ v: i + 1, c: "r" }, x.name, { v: sec(x.best), c: "r" }, { v: dateStr(x.at), c: "c" }, { html: `<button data-del="${esc(x.k)}">삭제</button>`, c: "btn" }]),
+      [{ v: "순위", c: "h r" }, { v: "닉네임", c: "h" }, { v: gm.head, c: "h r" }, { v: "갱신일", c: "h c" }, { v: "", c: "h" }],
+      ...r.map((x, i) => [{ v: i + 1, c: "r" }, x.name, { v: gm.fmt(x.best), c: "r" }, { v: dateStr(x.at), c: "c" }, { html: `<button data-del="${esc(x.k)}">삭제</button>`, c: "btn" }]),
     ];
-    $("sheet").innerHTML = gridHTML([56, 140, 80, 96, 64], rows);
+    $("sheet").innerHTML = gridHTML([56, 140, 90, 96, 64, 110, 110], rows);
     setRight(`개수: ${r.length}`);
   };
   $("sheet").onclick = async e => {
-    const d = e.target.closest("[data-del]")?.dataset.del;
-    if (d) { const x = recs[d]; if (confirm(`'${x?.name}' 님의 기록(${sec(x?.best)}초)을 삭제할까요?`)) await DB.remove(`arcade/tower/${d}`); }
-    if (e.target.closest("[data-a=reset]") && confirm("탑 오르기 기록을 모두 지울까요? 되돌릴 수 없어요.")) await DB.remove("arcade/tower");
+    const sw = e.target.closest("[data-ag]")?.dataset.ag; if (sw) { ag = sw; draw(); return; }
+    const d = e.target.closest("[data-del]")?.dataset.del, gm = gameById(ag);
+    if (d) { const x = REC[ag][d]; if (confirm(`'${x?.name}' 님의 ${gm.name} 기록(${gm.fmt(x?.best)})을 삭제할까요?`)) await DB.remove(`arcade/${ag}/${d}`); }
+    if (e.target.closest("[data-a=reset]") && confirm(`${gm.name} 기록을 모두 지울까요? 되돌릴 수 없어요.`)) await DB.remove(`arcade/${ag}`);
     if (e.target.closest("[data-a=chatclr]") && confirm("회의실 대화를 모두 지울까요?")) { await DB.remove("plaza/chat"); toast("회의실 대화를 비웠어요"); }
   };
   const login = pw => DB.set(`arcadeAdmins/${DB.uid}`, { uid: DB.uid, key: pw }).then(() => true, () => false);
   const saved = store.get("xlarc-adminpw");
-  if (saved && await login(saved)) { DB.on("arcade/tower", v => { recs = v || {}; draw(); }); return; }
+  const listen = () => { for (const g2 of GAMES) DB.on(`arcade/${g2.id}`, v => { REC[g2.id] = v || {}; if (g2.id === "tower") recs = REC.tower; draw(); }); };
+  if (saved && await login(saved)) { listen(); return; }
   dialog({
     title: "관리자 확인", cancel: null, body: `<label>관리자 비밀번호</label><input id="pw" type="password">`,
     onOk: async bg => {
       const pw = bg.querySelector("#pw").value.trim();
       if (!pw || !(await login(pw))) { bg.querySelector("#dlgerr").textContent = "비밀번호가 틀렸습니다."; return false; }
       store.set("xlarc-adminpw", pw);
-      DB.on("arcade/tower", v => { recs = v || {}; draw(); });
+      listen();
     },
   });
 }
@@ -1337,8 +1811,8 @@ if (DB.mode === "local") document.body.insertAdjacentHTML("beforeend", `<div cla
 renderWho();
 if (IS_ADMIN) adminPage();
 else {
-  DB.on("arcade/tower", v => {
-    recs = v || {};
+  for (const g2 of GAMES) DB.on(`arcade/${g2.id}`, v => {
+    REC[g2.id] = v || {}; if (g2.id === "tower") recs = REC.tower;
     if (tab === "list") renderList(); else if (tab === "rank") renderRank();
   });
   go("list");
