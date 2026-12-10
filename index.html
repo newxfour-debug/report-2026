@@ -351,7 +351,8 @@ function charFrames(id) {          // { stand, jump, fall } 각각 16줄
   const c = charById(id), L = c.legs || LEGS;
   return frameCache[id] = { stand: [...c.body, ...L.stand], jump: [...c.body, ...L.jump], fall: [...c.body, ...L.fall] };
 }
-let colorMode = store.get("xlarc-color") === "1";   // false = 흑백(위장), true = 컬러
+let colorMode = store.get("xlarc-color") === "1";
+let bigMode = store.get("xlarc-big") === "1";            // false = 축소 배율(기본: PC 70% · 폰 80%), true = 100%   // false = 흑백(위장), true = 컬러
 const monoCache = {};
 function palOf(id, color = colorMode) {
   const pal = charById(id).pal; if (color) return pal;
@@ -516,7 +517,7 @@ function drawPosterArt(cv, scale) {
 function towerGame(ctx) {
   const { onFinish, getHud, setStatus, setNameBox, setFormula, onNav } = ctx;
   const N = TOWER_FLOORS, FS = 3, FR = 3;      // 한 층 = 3행, 위쪽 고정 행 3개
-  let cvs, g, W = 0, H = 0, dpr = 1, CW = 72, RH = 22, HW = 36, CH = 22, P = 3;
+  let cvs, g, W = 0, H = 0, dpr = 1, CW = 72, RH = 22, HW = 36, CH = 22, P = 3, Z = 1, FSZ = 12;
   let sides = [], st, cam = 0, raf = 0, last = 0, noteEl = null;
   const BASE = N * FS + 10;                      // 0층(출발) 발판이 있는 행
   const rowOfFloor = k => BASE - k * FS;
@@ -547,9 +548,11 @@ function towerGame(ctx) {
     if (cvs.width !== nw || cvs.height !== nh) { cvs.width = nw; cvs.height = nh; }
     W = w; H = h;
     const mobile = w < 560;
-    HW = mobile ? 30 : 36; RH = mobile ? 20 : 22; CH = RH;
-    CW = mobile ? Math.max(38, Math.floor((w - HW) / 8.3)) : 72;
-    P = mobile ? 2 : 3;
+    Z = bigMode ? 1 : (mobile ? .8 : .7);                 // 화면 배율 (엑셀 확대/축소처럼 셀·탑·캐릭터를 함께 줄임)
+    HW = Math.round((mobile ? 30 : 36) * Z); RH = Math.round((mobile ? 20 : 22) * Z); CH = RH;
+    CW = Math.round((mobile ? Math.max(38, Math.floor((w - 30) / 8.3)) : 72) * Z);
+    P = bigMode ? (mobile ? 2 : 3) : 2;
+    FSZ = Math.max(9, Math.round(RH * .56));             // 셀 글자 크기
   }
   // 점프 위치 계산: 포물선(가로는 일정 속도, 세로는 중력) — 마리오처럼 솟았다가 내려앉기
   function curPos(now) {
@@ -695,8 +698,8 @@ function towerGame(ctx) {
     } }
     // ⑦ 글자: 벽에 새긴 층수, 출발/도착
     g.textBaseline = "middle"; g.textAlign = "center";
-    for (let k = 5; k < N; k += 5) { const r = rowOfFloor(k); if (!inRows(r, r)) continue; g.fillStyle = "#fff"; g.font = "bold " + F(RH < 22 ? 10 : 11); g.fillText(k + "F", colLeft(WR) + CW / 2, ry(r) + RH / 2); }
-    g.fillStyle = "#fff"; g.font = "bold " + F(RH < 22 ? 10 : 11);
+    for (let k = 5; k < N; k += 5) { const r = rowOfFloor(k); if (!inRows(r, r)) continue; g.fillStyle = "#fff"; g.font = "bold " + F(FSZ - 1); g.fillText(k + "F", colLeft(WR) + CW / 2, ry(r) + RH / 2); }
+    g.fillStyle = "#fff"; g.font = "bold " + F(FSZ - 1);
     if (inRows(BASE, BASE)) g.fillText("START", colLeft(4) + CW / 2, ry(BASE) + RH / 2);
     { const r = rowOfFloor(N); if (inRows(r, r)) g.fillText("GOAL", colLeft(4) + CW / 2, ry(r) + RH / 2); }
     // 캐릭터
@@ -724,7 +727,7 @@ function towerGame(ctx) {
     vals.forEach((row, r) => row.forEach((v, c) => {
       if (!v) return;
       g.save(); g.beginPath(); g.rect(colLeft(c), CH + r * RH, r === 0 ? CW * 4 : CW, RH); g.clip();
-      g.fillStyle = "#000"; g.font = `${r === 0 || r === 1 ? "bold " : ""}${r === 0 ? 13 : RH < 22 ? 11 : 12}px "Malgun Gothic","Apple SD Gothic Neo",sans-serif`;
+      g.fillStyle = "#000"; g.font = `${r === 0 || r === 1 ? "bold " : ""}${r === 0 ? FSZ + 1 : FSZ}px "Malgun Gothic","Apple SD Gothic Neo",sans-serif`;
       const right = r === 2 && c > 0 && c < 5;
       g.textAlign = right ? "right" : "left";
       g.fillText(v, right ? colLeft(c + 1) - 4 : colLeft(c) + 4, CH + r * RH + RH / 2);
@@ -737,7 +740,7 @@ function towerGame(ctx) {
     g.strokeStyle = "#d4d4d4"; g.beginPath(); g.moveTo(0, CH - .5); g.lineTo(W, CH - .5);
     for (let c = 0; c <= ncol; c++) { const x = colLeft(c) + .5; g.moveTo(x, 0); g.lineTo(x, CH); }
     g.stroke();
-    g.textAlign = "center"; g.font = `${RH < 22 ? 11 : 12}px "Malgun Gothic","Apple SD Gothic Neo",sans-serif`;
+    g.textAlign = "center"; g.font = `${FSZ}px "Malgun Gothic","Apple SD Gothic Neo",sans-serif`;
     for (let c = 0; c < ncol; c++) {
       if (c === ac) { g.fillStyle = "#d2d2d2"; g.fillRect(colLeft(c) + 1, 0, CW - 1, CH - 1); g.fillStyle = "#217346"; g.fillRect(colLeft(c), CH - 2, CW, 2); }
       g.fillStyle = c === ac ? "#185c37" : "#444"; g.fillText(colName(c), colLeft(c) + CW / 2, CH / 2 + 1);
@@ -1061,6 +1064,7 @@ function go(t) {
   tab = t; renderTabs(); setRight("");
   $("formula").textContent = ""; $("namebox").textContent = "A1";
   const sheet = $("sheet");
+  setZoom(100);
   if (t === "tower") { renderPoster(); return; }
   if (t === "room") { game = roomView(); game.mount(sheet); return; }
   else if (t === "list") renderList();
@@ -1091,14 +1095,16 @@ function renderPoster() {
       </div>
     </div></div>`;
   const cv = $("poster"), small = sheet.clientWidth < 560;
-  drawPosterArt(cv, small ? 2 : 3);
+  drawPosterArt(cv, bigMode && !small ? 3 : 2);
   $("pstart").onclick = startTower;
   $("prank").onclick = () => go("rank");
   $("pchar").onclick = () => { removeEventListener("keydown", posterKey); posterKey = null; showCharPicker(() => go("tower")); };
   posterKey = e => { if ((e.code === "Enter" || e.code === "Space") && !document.querySelector(".dlgbg")) { e.preventDefault(); startTower(); } };
   addEventListener("keydown", posterKey);
 }
+function setZoom(z) { document.querySelector(".zoom").innerHTML = `▭ ▦ ▤ &nbsp;─────●───── ${z}%`; }
 function startTower() {
+  setZoom(bigMode ? 100 : (($("sheet").clientWidth < 560) ? 80 : 70));
   if (posterKey) { removeEventListener("keydown", posterKey); posterKey = null; }
   const sheet = $("sheet");
   {
@@ -1131,6 +1137,7 @@ function renderList() {
     [],
     [{ v: "담당자(닉네임)", c: "h" }, { v: myName || "(미입력)", c: myName ? "b" : "mute" }, { html: `<button data-a="name">변경</button>`, c: "btn" }],
     [{ v: "캐릭터", c: "h" }, { html: myChar ? `<img class="ci" src="${charIcon(myChar, 2, true)}" alt=""> <b>${esc(charById(myChar).name)}</b>` : "(미선택)", c: myChar ? "" : "mute" }, { html: `<button data-a="char">변경</button>`, c: "btn" }],
+    [{ v: "게임 화면 배율", c: "h" }, { v: bigMode ? "100% (크게)" : "축소 (PC 70% · 폰 80% · 기본)" }, { html: `<button data-a="size">${bigMode ? "축소" : "100%"}</button>`, c: "btn" }],
     [{ v: "캐릭터 색상", c: "h" }, { v: colorMode ? "컬러 (게임·순위표에 색 표시)" : "흑백 (회사 위장용 · 게임·순위표를 검정/회색으로)" }, { html: `<button data-a="color">${colorMode ? "흑백으로" : "컬러로"}</button>`, c: "btn" }],
     [],
     [{ v: "기록 기준", c: "h" }, { v: `탑 ${TOWER_FLOORS}층 도달 시간 · 낮을수록 좋음 · 개인 최고 기록만 반영` }],
@@ -1183,6 +1190,7 @@ $("sheet").addEventListener("click", e => {
   else if (a.startsWith("open:")) go(GAMES.find(g => g.id === a.slice(5)).tab === "진행현황" ? "tower" : "list");
   else if (a === "name") askName(() => go(tab));
   else if (a === "char") showCharPicker(() => go(tab));
+  else if (a === "size") { bigMode = !bigMode; store.set("xlarc-big", bigMode ? "1" : "0"); go(tab); toast(bigMode ? "게임 화면을 100%로 보여줘요" : "게임 화면을 축소해서 보여줘요"); }
   else if (a === "color") { colorMode = !colorMode; store.set("xlarc-color", colorMode ? "1" : "0"); renderWho(); go(tab); toast(colorMode ? "캐릭터를 컬러로 표시해요" : "캐릭터를 흑백으로 표시해요 (위장 모드)"); }
 });
  
