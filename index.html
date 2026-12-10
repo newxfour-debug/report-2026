@@ -1076,7 +1076,7 @@ function roomView() {
    - 1행 = 1m, 1m = 1점, ★ = 20점 × 콤보(최대 10배)
    ===================================================================== */
 const RACE = { FIELD: 10, START_W: 5.2, MIN_W: 2.5, STAR_PTS: 20, COMBO_MAX: 10, AX: 40, MAXV: 7, FRIC: 32, HB: .28 };
-const raceSpeed = d => 6 + Math.min(10, d / 60);                                // 초당 m (=행)
+const raceSpeed = d => 6 + Math.min(10, d / 45);                                // 초당 m (=행)
 const raceWidth = d => Math.max(RACE.MIN_W, RACE.START_W - d * .0043) + Math.sin(d / 37) * .25;
 // 길 만들기: 커브가 캐릭터의 좌우 이동 능력을 넘지 않게 제한 → 항상 통과 가능
 function makeRoad(seed) {
