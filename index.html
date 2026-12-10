@@ -608,6 +608,18 @@ function drawSideSheet(g, rows, x0, CW, RH, FSZ, blockShift = 0) {
   }
 }
  
+// 오른쪽 고정 영역: 스크롤되는 격자를 덮고, 움직이지 않는 격자 + 업무 표를 그림
+function drawFixedSide(g, xStart, W, top, H, HW, CW, RH, FSZ, colLeft, starts) {
+  if (xStart >= W) return;
+  g.fillStyle = "#fff"; g.fillRect(xStart, top, W - xStart, H - top);
+  const n = Math.ceil((H - top) / RH) + 1;
+  g.strokeStyle = "#e1e1e1"; g.lineWidth = 1; g.beginPath();
+  for (let i = 0; i <= n; i++) { const y = Math.round(top + i * RH) + .5; g.moveTo(xStart, y); g.lineTo(W, y); }
+  for (let c = 0; ; c++) { const x = colLeft(c); if (x > W) break; if (x >= xStart) { g.moveTo(x + .5, top); g.lineTo(x + .5, H); } }
+  g.stroke();
+  const rows = []; for (let i = 0; i < n; i++) rows.push({ k: i, y: top + i * RH });
+  for (const [c0, sh] of starts) if (colLeft(c0) + CW * 2 < W) drawSideSheet(g, rows, colLeft(c0), CW, RH, FSZ, sh);
+}
 function towerGame(ctx) {
   const { onFinish, getHud, setStatus, setNameBox, setFormula, onNav } = ctx;
   const N = TOWER_FLOORS, FS = 3, FR = 3;      // 한 층 = 3행, 위쪽 고정 행 3개
@@ -733,9 +745,8 @@ function towerGame(ctx) {
     for (let r = r0; r <= r1; r++) { const y = Math.round(ry(r)) + .5; g.moveTo(HW, y); g.lineTo(W, y); }
     for (let c = 0; c <= ncol; c++) { const x = colLeft(c) + .5; g.moveTo(x, top); g.lineTo(x, H); }
     g.stroke();
-    // 오른쪽 업무 표 (탑 옆 빈칸 채우기)
-    { const rowsV = []; for (let r = r0 - 1; r <= r1; r++) rowsV.push({ k: r, y: ry(r) });
-      for (const [c0, sh] of [[9, 0], [16, 3]]) if (c0 + 2 < ncol) drawSideSheet(g, rowsV, colLeft(c0), CW, RH, FSZ - 1, sh); }
+    // 오른쪽 업무 표 (탑 옆 빈칸 채우기 — 화면에 고정, 움직이지 않음)
+    drawFixedSide(g, colLeft(9), W, top, H, HW, CW, RH, FSZ - 1, colLeft, [[9, 0], [16, 3]]);
     // ③ 벽돌 벽 (양옆)
     const brick = (c, r) => {
       const x = colLeft(c), y = ry(r);
@@ -779,9 +790,9 @@ function towerGame(ctx) {
     }
     // ⑤ 땅 (탑 아래)
     if (inRows(BASE + 1, BASE + 3)) {
-      g.fillStyle = "#000"; g.fillRect(HW, ry(BASE + 1), W - HW, RH * 3);
+      g.fillStyle = "#000"; g.fillRect(HW, ry(BASE + 1), colLeft(9) - HW, RH * 3);
       g.fillStyle = "#6a6a6a";
-      for (let i = 0; i < 60; i++) { const xx = HW + ((i * 97) % Math.max(1, W - HW)), yy = ry(BASE + 1) + 6 + ((i * 53) % (RH * 2.5)); g.fillRect(xx, yy, 2, 2); }
+      for (let i = 0; i < 60; i++) { const xx = HW + ((i * 97) % Math.max(1, colLeft(9) - HW - 2)), yy = ry(BASE + 1) + 6 + ((i * 53) % (RH * 2.5)); g.fillRect(xx, yy, 2, 2); }
     }
     // ⑥ 꼭대기 깃발
     { const r = rowOfFloor(N); if (inRows(r - 4, r)) {
@@ -1273,9 +1284,8 @@ function raceGame(ctx) {
     for (let r = rMin; r <= rMax; r++) { const y = Math.round(ys(r)) + .5; g.moveTo(HW, y); g.lineTo(W, y); }
     for (let c = 0; c <= ncol; c++) { const x = colLeft(c) + .5; g.moveTo(x, top); g.lineTo(x, H); }
     g.stroke();
-    // 오른쪽 업무 표 (길 옆 빈칸 채우기) — 위로 갈수록 k가 작아짐
-    { const rowsV = []; for (let r = rMin; r <= rMax; r++) rowsV.push({ k: -r, y: ys(r + 1) });
-      for (const [c0, sh] of [[FC + 2, 0], [FC + 9, 3]]) if (c0 + 2 < ncol) drawSideSheet(g, rowsV, colLeft(c0), CW, RH, FSZ - 1, sh); }
+    // 오른쪽 업무 표 (길 옆 빈칸 채우기 — 화면에 고정, 움직이지 않음)
+    drawFixedSide(g, colLeft(FC + 1), W, top, H, HW, CW, RH, FSZ - 1, colLeft, [[FC + 2, 0], [FC + 9, 3]]);
     // 벽: 색은 빼고 벽돌 테두리만 (연한 회색) + 길 가장자리는 진한 선
     g.fillStyle = "#c2c2c2";
     for (let r = Math.max(0, rMin); r <= rMax; r++) {
