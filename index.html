@@ -1146,11 +1146,15 @@ function makeRoad(seed) {
     while (road.length <= upto) {
       const r = road.length, v = raceSpeed(r), w = Math.max(RACE.MIN_W - .1, raceWidth(r)), half = w / 2;
       const lo = half + .35, hi = RACE.FIELD - half - .35;
-      if (r >= G.nextT) { G.ct = lo + R() * (hi - lo); G.nextT = r + 12 + R() * 28; }
-      if (r < 30) G.ct = RACE.FIELD / 2;
+      if (r >= G.nextT) {                                                       // 다음 커브 목표: 대개 반대쪽으로 (S자 커브)
+        const mid = (lo + hi) / 2, k = .35 + R() * .65;
+        G.ct = R() < .78 ? (G.c < mid ? mid + (hi - mid) * k : mid - (mid - lo) * k) : lo + R() * (hi - lo);
+        G.nextT = r < 300 ? r + 9 + R() * 14 : r + 12 + R() * 28;
+      }
+      if (r < 14) G.ct = RACE.FIELD / 2;
       const slopeMax = Math.min(.5, .55 * RACE.RMAXV / v);                   // 한 행에 움직일 수 있는 최대 칸
       const acc = .5 * RACE.RAX / (v * v);                                       // 커브 방향을 바꾸는 속도 한계
-      const want = Math.max(-slopeMax, Math.min(slopeMax, (G.ct - G.c) * .12));
+      const want = Math.max(-slopeMax, Math.min(slopeMax, (G.ct - G.c) * .16));
       G.cv += Math.max(-acc, Math.min(acc, want - G.cv));
       const nc = Math.max(lo, Math.min(hi, G.c + G.cv)); if (nc === lo || nc === hi) G.cv = 0; G.c = nc;
       const j = r < 24 ? 0 : .34;                                               // 울퉁불퉁한 벽
