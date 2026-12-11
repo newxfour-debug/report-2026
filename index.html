@@ -124,9 +124,12 @@
   .pmsg.mine b{color:#185c37}
   .pnone{color:#999;padding:10px}
   .ptog{position:absolute;right:10px;bottom:10px;z-index:7;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.25)}
-  .pacts{position:absolute;left:44px;bottom:10px;z-index:7;display:flex;gap:6px}
-  .pacts button{background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.25)}
-  .pacts button.on{background:#e6f1ea;border-color:#217346}
+  .pacts{position:absolute;z-index:5;display:flex;align-items:stretch;border:1px solid #9a9a9a;background:#fff;box-shadow:1px 1px 3px rgba(0,0,0,.12);white-space:nowrap}
+  .pacts span{background:#f2f2f2;border-right:1px solid #c8c8c8;padding:3px 8px;font-weight:bold;font-size:12px;display:flex;align-items:center}
+  .pacts button{border:0;border-right:1px solid #e1e1e1;border-radius:0;background:#fff;padding:3px 10px;font-size:12px}
+  .pacts button:last-child{border-right:0}
+  .pacts button:hover{background:#eef5f0}
+  .pacts button.on{background:#e6f1ea;color:#185c37;font-weight:bold}
   .ptog span{display:inline-block;min-width:16px;background:#217346;color:#fff;border-radius:8px;padding:0 4px;font-size:10px}
   @media (max-width:760px){ .ppane{left:30px;width:auto;top:auto;height:55%;border-left:0;border-top:1px solid #c8c8c8;box-shadow:0 -2px 6px rgba(0,0,0,.1)} .ptog{bottom:auto;top:30px} }
   /* 메모(완료 알림) */
@@ -943,38 +946,93 @@ const ROOM_ROWS = 22;          // 회의실 세로 칸 수
 const CHAT_KEEP = 60;          // 불러올 최근 대화 수
 // 회의실 모션: 음료 마시기 / 담배 피우기 — t = 시작 후 지난 ms, (x0, y0) = 캐릭터 그림 왼쪽 위
 const ACT_DUR = { drink: 5400, smoke: 9000 };
+const ACT_END = { drink: 4500, smoke: 8200 };     // 이 시점부터 마무리 동작 (캔 찌그러뜨리기 / 재 털기)
+function canCols() { return colorMode ? { body: "#d8342c", band: "#ffffff", rim: "#e0e0e0" } : { body: "#c4c4c4", band: "#7c7c7c", rim: "#ededed" }; }
 function drawAct(g, kind, t, x0, y0, P) {
   const px = (c, r, col, w = 1, h = 1) => { g.fillStyle = col; g.fillRect(Math.round(x0 + c * P), Math.round(y0 + r * P), w * P, h * P); };
   const puff = (c, r, rad, a) => { g.fillStyle = `rgba(150,150,150,${a})`; g.beginPath(); g.arc(x0 + c * P, y0 + r * P, rad * P, 0, Math.PI * 2); g.fill(); };
+  const say = (txt) => { g.fillStyle = "#666"; g.font = `bold ${Math.max(9, P * 3.4)}px "Malgun Gothic",sans-serif`; g.textAlign = "left"; g.textBaseline = "middle"; g.fillText(txt, x0 + 15 * P, y0 + 3 * P); };
   if (kind === "drink") {
-    const cyc = t % 1800, sip = cyc < 800;
-    const [c, r] = sip ? [10, 7] : [12, 10];                      // 컵 위치 (마실 때는 입 쪽으로)
-    px(c - 1, r - 1, "#222", 4, 1); px(c - 1, r + 3, "#222", 4, 1); px(c - 1, r, "#222", 1, 3); px(c + 2, r, "#222", 1, 3);   // 테두리
-    px(c, r, "#fff", 2, 3); px(c, r, "#9a9a9a", 2, 1);             // 컵 + 음료
-    px(c + 3, r, "#222", 1, 2);                                    // 손잡이
-    if (!sip) for (let i = 0; i < 2; i++) { const a = ((t / 900 + i * .5) % 1); puff(c + .5 + i + Math.sin(t / 300 + i) * .6, r - 2 - a * 5, .6 + a * .6, .4 * (1 - a)); }   // 김
-    if (sip && cyc > 250 && cyc < 750) { g.fillStyle = "#666"; g.font = `bold ${Math.max(9, P * 3.4)}px "Malgun Gothic",sans-serif`; g.textAlign = "left"; g.textBaseline = "middle"; g.fillText("꿀꺽", x0 + 15 * P, y0 + 3 * P); }
+    const C = canCols();
+    if (t >= ACT_END.drink) {                                      // 꾹 — 찌그러뜨리기
+      const a = Math.min(1, (t - ACT_END.drink) / 500), h = a < .5 ? 3 : 2, c = 12, r = 13 - h;
+      px(c - 1, r - 1, "#222", 4, 1); px(c - 1, r + h, "#222", 4, 1); px(c - 1, r, "#222", 1, h); px(c + 2, r, "#222", 1, h);
+      px(c, r, C.body, 2, h); px(c, r + (h > 2 ? 1 : 0), C.band, 2, 1); if (a > .5) px(c + 1, r, "#222");
+      say("꾹"); return;
+    }
+    const cyc = t % 1500, sip = cyc < 700;
+    const [c, r] = sip ? [10, 7] : [12, 10];                       // 캔 위치 (마실 때는 입 쪽으로)
+    px(c - 1, r - 1, "#222", 4, 1); px(c - 1, r + 4, "#222", 4, 1); px(c - 1, r, "#222", 1, 4); px(c + 2, r, "#222", 1, 4);
+    px(c, r, C.body, 2, 4); px(c, r, C.rim, 2, 1); px(c, r + 2, C.band, 2, 1);
+    if (sip && cyc > 200 && cyc < 650) say("꿀꺽");
   } else if (kind === "smoke") {
-    const cyc = t % 3000, inhale = cyc < 1000;
+    const fin = t >= ACT_END.smoke, cyc = t % 3000, inhale = !fin && cyc < 1000;
     const tipCol = colorMode ? (inhale ? "#ff5a00" : "#ff9a50") : (inhale ? "#444" : "#8a8a8a");
-    const stick = (c, r) => {                                      // 필터(c) + 흰 종이 3칸 + 불붙은 끝 — 테두리로 감쌈
+    const stick = (c, r) => {                                      // 필터 + 흰 종이 3칸 + 불붙은 끝 — 테두리로 감쌈
       px(c, r - 1, "#222", 6, 1); px(c, r + 1, "#222", 6, 1); px(c + 5, r, "#222");
       px(c, r, "#c9a070"); px(c + 1, r, "#f7f7f7", 3, 1); px(c + 4, r, tipCol);
       return [c + 5, r];
     };
+    if (fin) {                                                     // 톡톡 — 재 털기
+      const a = t - ACT_END.smoke, sh = Math.floor(a / 120) % 2;
+      const [tc, tr] = stick(11, 12 + sh);
+      for (let i = 0; i < 3; i++) { const b = ((a / 500 + i / 3) % 1); px(tc - 1 + (i % 2), tr + 1 + b * 3.5, "#8a8a8a"); }
+      say("톡톡"); return;
+    }
     const [tipC, tipR] = inhale ? stick(9, 9) : stick(11, 12);     // 입에 물기 / 손에 들기
-    for (let i = 0; i < 3; i++) { const a = ((t / 1400 + i / 3) % 1); puff(tipC + Math.sin(t / 400 + i * 2) * .8 + a * 1.5, tipR - 1 - a * 9, .5 + a * 1.2, .45 * (1 - a)); }  // 끝에서 피어오르는 연기
+    for (let i = 0; i < 3; i++) { const a = ((t / 1400 + i / 3) % 1); puff(tipC + Math.sin(t / 400 + i * 2) * .8 + a * 1.5, tipR - 1 - a * 9, .5 + a * 1.2, .45 * (1 - a)); }
     if (cyc > 1100 && cyc < 2600) {                                // 후~ 내뿜기
       const a = (cyc - 1100) / 1500;
       for (let i = 0; i < 4; i++) { const b = Math.max(0, a - i * .12); if (b <= 0) continue; puff(10 + b * 9 + i * .6, 9 - b * 6 - i * .4, 1 + b * 2.4, .5 * (1 - b)); }
     }
   }
 }
+// 바닥 물건: 찌그러진 캔 (옆으로 누워 가운데가 쭈글)
+const CAN_MAP = ["kkkk.kkkk.", "kebBkbBbmk", "kebBkBbbmk", "kkkkkkkkk."];
+function drawCan(g, x, y, P, flip) {
+  const C = canCols(), col = { k: "#222", b: C.body, B: C.band, e: C.rim, m: "#8f8f8f" };
+  CAN_MAP.forEach((row, r) => [...row].forEach((ch, c) => {
+    if (ch === ".") return; g.fillStyle = col[ch];
+    const cc = flip ? 9 - c : c; g.fillRect(Math.round(x + (cc - 5) * P), Math.round(y + (r - 4) * P), P, P);
+  }));
+}
+// 바닥 물건: 꽁초 더미 (n = 꽁초 수) — 한자리에서 계속 피우면 산처럼 커짐
+function drawPile(g, x, y, P, n, seed, maxH, now) {
+  const R = mulberry32(seed >>> 0), px = (c, r, col, w = 1, h = 1) => { g.fillStyle = col; g.fillRect(Math.round(x + c * P), Math.round(y + r * P), w * P, h * P); };
+  const butt = (c, r, kind) => {                                    // 꽁초 하나 (누운 것 / 꽂힌 것)
+    if (kind === 0) { px(c, r, "#222", 4, 1); px(c, r - 2, "#222", 4, 1); px(c, r - 1, "#c9a070"); px(c + 1, r - 1, "#f2f2f2", 2, 1); px(c + 3, r - 1, "#555"); }
+    else { px(c - 1, r - 3, "#222", 1, 3); px(c + 1, r - 3, "#222", 1, 3); px(c, r - 4, "#222"); px(c, r - 3, "#c9a070"); px(c, r - 2, "#f2f2f2", 1, 2); }
+  };
+  if (n <= 2) {                                                     // 재 조금 + 꽁초
+    for (let i = 0; i < 5 + n * 3; i++) px(Math.round((R() - .5) * 6), -Math.round(R() * 1.4), R() < .5 ? "#9a9a9a" : "#b8b8b8");
+    for (let i = 0; i < n; i++) butt(-3 + i * 3 + Math.round(R() * 2), 0, 0);
+    return;
+  }
+  const h = Math.min(maxH, 1.5 + Math.sqrt(n) * 1.9), hw = Math.max(3, h * 1.35);
+  for (let c = -Math.ceil(hw); c <= Math.ceil(hw); c++) {           // 잿더미 산 모양
+    const k = 1 - (c / hw) ** 2; if (k <= 0) continue;
+    const ch = Math.max(1, Math.round(h * Math.pow(k, .8)));
+    for (let r = 0; r < ch; r++) {
+      const edge = r === ch - 1 || Math.abs(c) >= Math.ceil(hw) - 1;
+      const v = R(); px(c, -r - 1, edge ? "#6e6e6e" : v < .2 ? "#8c8c8c" : v < .75 ? "#a6a6a6" : "#bdbdbd");
+    }
+  }
+  const sticks = Math.min(14, n);                                   // 꽂힌 꽁초들
+  for (let i = 0; i < sticks; i++) {
+    const c = Math.round((R() * 2 - 1) * hw * .7), k = 1 - (c / hw) ** 2;
+    const top = Math.round(h * Math.pow(Math.max(0, k), .8));
+    butt(c, -Math.max(0, top - 1 - Math.round(R() * 2)), R() < .55 ? 1 : 0);
+  }
+  if (n >= 15) for (let i = 0; i < 3; i++) {                        // 아직 덜 꺼진 연기
+    const a = ((now / 1800 + i / 3 + seed % 7 / 7) % 1);
+    g.fillStyle = `rgba(150,150,150,${.35 * (1 - a)})`; g.beginPath(); g.arc(x + (Math.sin(now / 500 + i) * 1.2) * P, y - (h + 1 + a * 8) * P, (.6 + a * 1.4) * P, 0, Math.PI * 2); g.fill();
+  }
+}
 function roomView() {
   let cvs, g, W = 0, H = 0, dpr = 1, CW = 72, RH = 22, HW = 36, CH = 22, P = 3, RC = 10;
   let raf = 0, last = 0, cam = 0, people = {}, chats = [], offs = [], pane, inp, sendT = 0, beatT = 0, lastSent = "", chatAt = 0;
   const me = { x: .5, y: .62, d: "down", moving: false, target: null, act: null };
-  let actBox = null;
+  let actBox = null, litter = [], actDone = null;
   const disp = new Map(), bubbles = new Map(), keys = new Set();
   const enterAt = DB.now();
   const R0 = 3;                                   // 회의실이 시작되는 행
@@ -1009,6 +1067,18 @@ function roomView() {
     else { me.act = { k, t0: DB.now() }; me.d = "down"; me.target = null; }
     send(true); renderActs();
   }
+  // 다 마시면 캔, 다 피우면 꽁초를 발밑에 떨어뜨림 (근처 더미가 있으면 그 더미에 쌓임)
+  function drop(k) {
+    const rm = room(), kind = k === "drink" ? "can" : "butt";
+    let x = me.x + (k === "drink" ? 12 : 10) * P / rm.w, y = me.y - 1 / rm.h;   // 발 옆 (이름표를 가리지 않게)
+    if (kind === "butt") {
+      let best = null, bd = 1e9;
+      for (const it of litter) if (it.k === "butt") { const d = Math.hypot((it.x - x) * rm.w, (it.y - y) * rm.h); if (d < bd) { bd = d; best = it; } }
+      if (best && bd < 16 * P) { x = best.x; y = best.y; }             // 근처 더미 위로
+    } else { x += (Math.random() - .5) * .01; }
+    x = Math.min(.98, Math.max(.02, x)); y = Math.min(.99, Math.max(.08, y));
+    DB.push("plaza/litter", { uid: DB.uid, k: kind, x: +x.toFixed(4), y: +y.toFixed(4), at: DB.now() });
+  }
   function renderActs() { if (!actBox) return; actBox.querySelectorAll("button").forEach(b => b.classList.toggle("on", me.act?.k === b.dataset.act)); }
   // 말풍선 글줄 나누기
   function wrap(text, maxW) {
@@ -1033,7 +1103,8 @@ function roomView() {
       me.y = Math.min(.97, Math.max(.1, me.y + vy / m * sp * dt / rm.h));
       me.d = Math.abs(vx) > Math.abs(vy) ? (vx > 0 ? "right" : "left") : (vy > 0 ? "down" : "up");
     }
-    if (me.act && (moving || DB.now() - me.act.t0 > ACT_DUR[me.act.k])) { me.act = null; renderActs(); send(true); }
+    if (me.act && moving) { me.act = null; renderActs(); send(true); }
+    else if (me.act && DB.now() - me.act.t0 > ACT_DUR[me.act.k]) { drop(me.act.k); me.act = null; renderActs(); send(true); }
     if (moving !== me.moving) { me.moving = moving; send(true); }
     if (now - sendT > 120) { sendT = now; send(false); }
     if (now - beatT > 15000) { beatT = now; send(true); }
@@ -1070,7 +1141,25 @@ function roomView() {
       else { const c = disp.get(p.uid) || { x, y }; const k = Math.min(1, dt * 10); c.x += (x - c.x) * k; c.y += (y - c.y) * k; disp.set(p.uid, c); x = c.x; y = c.y; }
       return { ...p, x, y, isMe, mv: isMe ? me.moving : (p.m || Math.hypot((disp.get(p.uid)?.x ?? x) - p.x, (disp.get(p.uid)?.y ?? y) - p.y) > .002) };
     }).sort((a, b) => a.y - b.y);
+    // 바닥 물건 묶기: 같은 자리 꽁초는 한 더미
+    const piles = new Map(), cans = [];
+    for (const it of litter) {
+      if (it.k === "can") cans.push(it);
+      else if (it.k === "butt") { const key = it.x.toFixed(3) + "," + it.y.toFixed(3); const pl = piles.get(key) || { x: it.x, y: it.y, n: 0, first: it.at, last: 0, id: it.id }; pl.n++; pl.last = Math.max(pl.last, it.at); piles.set(key, pl); }
+    }
+    const floorObjs = [...cans.map(c => ({ kind: "can", y: c.y, o: c })), ...[...piles.values()].map(pl => ({ kind: "pile", y: pl.y, o: pl }))];
+    const maxH = (RH * 2) / P, nowS = DB.now();
+    const drawFloor = f => {
+      const o = f.o, fx = rm.x + o.x * rm.w, fy = rm.y + o.y * rm.h;
+      const fall = Math.max(0, 1 - (nowS - (f.kind === "can" ? o.at : o.last)) / 280);   // 떨어지는 중
+      const dy = -fall * 10 * P;
+      let h = 0; for (const ch of String(o.id || "")) h = (h * 31 + ch.charCodeAt(0)) | 0;
+      if (f.kind === "can") drawCan(g, fx, fy + dy, P, h & 1);
+      else drawPile(g, fx, fy + (o.n <= 2 ? dy : 0), P, o.n, Math.abs(h) + 7, maxH, now);
+    };
+    let fi = 0; floorObjs.sort((a, b) => a.y - b.y);
     for (const p of list) {
+      while (fi < floorObjs.length && floorObjs[fi].y <= p.y) drawFloor(floorObjs[fi++]);
       const px = rm.x + p.x * rm.w, py = rm.y + p.y * rm.h;
       const ak = p.isMe ? me.act?.k : p.a, at0 = p.isMe ? me.act?.t0 : p.at;
       const actT = ak && ACT_DUR[ak] && !p.mv ? DB.now() - (at0 || 0) : -1, acting = actT >= 0 && actT < ACT_DUR[ak];
@@ -1086,6 +1175,7 @@ function roomView() {
       g.fillStyle = p.isMe ? "#fff" : "#000"; g.fillText(nm, px, py + 11);
       p._px = px; p._py = py;
     }
+    while (fi < floorObjs.length) drawFloor(floorObjs[fi++]);
     // 말풍선 (엑셀 메모처럼)
     g.font = F(12);
     for (const p of list) {
@@ -1122,6 +1212,11 @@ function roomView() {
     g.fillStyle = "#e9e9e9"; g.fillRect(0, 0, HW, CH);
     $("namebox").textContent = colName(ac) + ar;
     setRight(`접속: ${online.length}명`);
+    if (actBox) {
+      const mob = W < 560, bw = actBox.offsetWidth || 220, bh = actBox.offsetHeight || 24;
+      const bx = Math.max(HW + 4, rm.x + rm.w - bw + (mob ? 0 : 1)), by = Math.min(H - bh - 6, rm.y + rm.h - cam + (mob ? RH + 4 : 6));
+      const k = bx + "," + by; if (actBox._k !== k) { actBox._k = k; actBox.style.left = bx + "px"; actBox.style.top = by + "px"; }
+    }
   }
   function loop(now) { raf = requestAnimationFrame(loop); draw(now); }
   // 대화 기록 창 (PC: 오른쪽 / 폰: 버튼으로 열기)
@@ -1152,7 +1247,7 @@ function roomView() {
       pane.innerHTML = `<div class="phead"><b>메모</b><span class="m">회의실 대화</span><button id="pclose">✕</button></div><div class="plog"></div>`;
       sheet.append(pane);
       actBox = document.createElement("div"); actBox.className = "pacts";
-      actBox.innerHTML = `<button data-act="drink" title="단축키 1">음료 한 잔</button><button data-act="smoke" title="단축키 2">담배 한 대</button>`;
+      actBox.innerHTML = `<span>동작</span><button data-act="drink" title="단축키 1">음료 한 캔</button><button data-act="smoke" title="단축키 2">담배 한 대</button>`;
       actBox.onclick = e => { const b = e.target.closest("[data-act]"); if (b) { act(b.dataset.act); b.blur(); } };
       sheet.append(actBox);
       const tog = document.createElement("button"); tog.className = "ptog"; tog.innerHTML = `메모 <span id="logcnt">0</span>`;
@@ -1173,6 +1268,7 @@ function roomView() {
       // 입장 + 연결이 끊기면 자동 퇴장
       DB.set(`plaza/players/${DB.uid}`, myRow()); DB.onDisconnectRemove(`plaza/players/${DB.uid}`);
       offs.push(DB.on("plaza/players", v => { people = v || {}; }));
+      offs.push(DB.onLast("plaza/litter", 3000, v => { litter = Object.entries(v || {}).map(([id, it]) => ({ id, ...it })).filter(it => it && typeof it.x === "number" && typeof it.y === "number"); }));
       offs.push(DB.onLast("plaza/chat", CHAT_KEEP, v => {
         const arr = Object.entries(v || {}).map(([k, c]) => ({ k, ...c })).filter(c => c && c.text).sort((a, b) => a.k < b.k ? -1 : 1);
         for (const c of arr) if (c.at > enterAt - 2000 && !chats.some(o => o.k === c.k)) bubbles.set(c.uid, { text: c.text, until: performance.now() + 6000 });
@@ -1959,12 +2055,13 @@ async function submitTower(ms) {
 async function adminPage() {
   tab = "admin";
   $("tabs").innerHTML = `<span class="nav">◀ ▶</span><button class="on">관리</button>`;
-  let ag = "tower";
+  let ag = "tower", litterN = 0, litterC = 0;
   const draw = () => {
     const r = ranked(ag), gm = gameById(ag);
     const rows = [
       [{ v: `기록 관리 (${gm.name})`, c: "t", span: 2 }, null, { html: `<button data-a="reset">전체 초기화</button>`, c: "btn" }, { html: `<button data-a="chatclr">회의실 대화 비우기</button>`, c: "btn", span: 2 }, null,
         ...GAMES.map(g2 => ({ html: `<button data-ag="${g2.id}"${g2.id === ag ? ' class="pri"' : ""}>${esc(g2.name)}</button>`, c: "btn" }))],
+      [{ html: `<button data-a="floorclr">회의실 바닥 청소</button>`, c: "btn", span: 2 }, null, { v: `바닥 물건 ${litterN}개 (캔 ${litterC}개 · 꽁초 ${litterN - litterC}개)`, c: "mute", span: 4 }],
       [],
       [{ v: "순위", c: "h r" }, { v: "닉네임", c: "h" }, { v: gm.head, c: "h r" }, { v: "갱신일", c: "h c" }, { v: "", c: "h" }],
       ...r.map((x, i) => [{ v: i + 1, c: "r" }, x.name, { v: gm.fmt(x.best), c: "r" }, { v: dateStr(x.at), c: "c" }, { html: `<button data-del="${esc(x.k)}">삭제</button>`, c: "btn" }]),
@@ -1978,10 +2075,14 @@ async function adminPage() {
     if (d) { const x = REC[ag][d]; if (confirm(`'${x?.name}' 님의 ${gm.name} 기록(${gm.fmt(x?.best)})을 삭제할까요?`)) await DB.remove(`arcade/${ag}/${d}`); }
     if (e.target.closest("[data-a=reset]") && confirm(`${gm.name} 기록을 모두 지울까요? 되돌릴 수 없어요.`)) await DB.remove(`arcade/${ag}`);
     if (e.target.closest("[data-a=chatclr]") && confirm("회의실 대화를 모두 지울까요?")) { await DB.remove("plaza/chat"); toast("회의실 대화를 비웠어요"); }
+    if (e.target.closest("[data-a=floorclr]") && confirm("회의실 바닥의 캔·꽁초를 모두 치울까요?")) { await DB.remove("plaza/litter"); toast("회의실 바닥을 청소했어요"); }
   };
   const login = pw => DB.set(`arcadeAdmins/${DB.uid}`, { uid: DB.uid, key: pw }).then(() => true, () => false);
   const saved = store.get("xlarc-adminpw");
-  const listen = () => { for (const g2 of GAMES) DB.on(`arcade/${g2.id}`, v => { REC[g2.id] = v || {}; if (g2.id === "tower") recs = REC.tower; draw(); }); };
+  const listen = () => {
+    for (const g2 of GAMES) DB.on(`arcade/${g2.id}`, v => { REC[g2.id] = v || {}; if (g2.id === "tower") recs = REC.tower; draw(); });
+    DB.on("plaza/litter", v => { const a = Object.values(v || {}); litterN = a.length; litterC = a.filter(x => x && x.k === "can").length; draw(); });
+  };
   if (saved && await login(saved)) { listen(); return; }
   dialog({
     title: "관리자 확인", cancel: null, body: `<label>관리자 비밀번호</label><input id="pw" type="password">`,
