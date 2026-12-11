@@ -1146,9 +1146,9 @@ function roomView() {
    - 길 폭은 10칸 기준의 '단위'로 계산 (화면 크기가 달라도 난이도는 같음)
    - 1행 = 1m, 1m = 1점, ★ = 20점 × 콤보(최대 10배)
    ===================================================================== */
-const RACE = { FIELD: 10, START_W: 5.2, MIN_W: 2.5, STAR_PTS: 20, COMBO_MAX: 10, AX: 95, MAXV: 7.5, FRIC: 130, HB: .28, RAX: 45, RMAXV: 7 };
+const RACE = { FIELD: 10, START_W: 5.2, MIN_W: 3.0, STAR_PTS: 20, COMBO_MAX: 10, AX: 95, MAXV: 7.5, FRIC: 130, HB: .28, RAX: 45, RMAXV: 7 };
 const raceSpeed = d => Math.min(22, Math.sqrt(49 + d));                                // 초당 m (=행)
-const raceWidth = d => Math.max(RACE.MIN_W, RACE.START_W - d * .0043) + Math.sin(d / 37) * .2;
+const raceWidth = d => Math.max(RACE.MIN_W, RACE.START_W - d * .0018) + Math.sin(d / 37) * .2;
 // 행 사이 위치(소수)의 길 양끝 — 꺾은선이라 행과 행 사이는 직선으로 이어짐
 function roadAt(road, y) {
   const i = Math.floor(y), a = road[i]; if (!a) return null;
