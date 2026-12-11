@@ -124,6 +124,9 @@
   .pmsg.mine b{color:#185c37}
   .pnone{color:#999;padding:10px}
   .ptog{position:absolute;right:10px;bottom:10px;z-index:7;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+  .pacts{position:absolute;left:44px;bottom:10px;z-index:7;display:flex;gap:6px}
+  .pacts button{background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+  .pacts button.on{background:#e6f1ea;border-color:#217346}
   .ptog span{display:inline-block;min-width:16px;background:#217346;color:#fff;border-radius:8px;padding:0 4px;font-size:10px}
   @media (max-width:760px){ .ppane{left:30px;width:auto;top:auto;height:55%;border-left:0;border-top:1px solid #c8c8c8;box-shadow:0 -2px 6px rgba(0,0,0,.1)} .ptog{bottom:auto;top:30px} }
   /* 메모(완료 알림) */
@@ -938,10 +941,40 @@ function towerGame(ctx) {
    ===================================================================== */
 const ROOM_ROWS = 22;          // 회의실 세로 칸 수
 const CHAT_KEEP = 60;          // 불러올 최근 대화 수
+// 회의실 모션: 음료 마시기 / 담배 피우기 — t = 시작 후 지난 ms, (x0, y0) = 캐릭터 그림 왼쪽 위
+const ACT_DUR = { drink: 5400, smoke: 9000 };
+function drawAct(g, kind, t, x0, y0, P) {
+  const px = (c, r, col, w = 1, h = 1) => { g.fillStyle = col; g.fillRect(Math.round(x0 + c * P), Math.round(y0 + r * P), w * P, h * P); };
+  const puff = (c, r, rad, a) => { g.fillStyle = `rgba(150,150,150,${a})`; g.beginPath(); g.arc(x0 + c * P, y0 + r * P, rad * P, 0, Math.PI * 2); g.fill(); };
+  if (kind === "drink") {
+    const cyc = t % 1800, sip = cyc < 800;
+    const [c, r] = sip ? [10, 7] : [12, 10];                      // 컵 위치 (마실 때는 입 쪽으로)
+    px(c - 1, r - 1, "#222", 4, 1); px(c - 1, r + 3, "#222", 4, 1); px(c - 1, r, "#222", 1, 3); px(c + 2, r, "#222", 1, 3);   // 테두리
+    px(c, r, "#fff", 2, 3); px(c, r, "#9a9a9a", 2, 1);             // 컵 + 음료
+    px(c + 3, r, "#222", 1, 2);                                    // 손잡이
+    if (!sip) for (let i = 0; i < 2; i++) { const a = ((t / 900 + i * .5) % 1); puff(c + .5 + i + Math.sin(t / 300 + i) * .6, r - 2 - a * 5, .6 + a * .6, .4 * (1 - a)); }   // 김
+    if (sip && cyc > 250 && cyc < 750) { g.fillStyle = "#666"; g.font = `bold ${Math.max(9, P * 3.4)}px "Malgun Gothic",sans-serif`; g.textAlign = "left"; g.textBaseline = "middle"; g.fillText("꿀꺽", x0 + 15 * P, y0 + 3 * P); }
+  } else if (kind === "smoke") {
+    const cyc = t % 3000, inhale = cyc < 1000;
+    const tipCol = colorMode ? (inhale ? "#ff5a00" : "#ff9a50") : (inhale ? "#444" : "#8a8a8a");
+    const stick = (c, r) => {                                      // 필터(c) + 흰 종이 3칸 + 불붙은 끝 — 테두리로 감쌈
+      px(c, r - 1, "#222", 6, 1); px(c, r + 1, "#222", 6, 1); px(c + 5, r, "#222");
+      px(c, r, "#c9a070"); px(c + 1, r, "#f7f7f7", 3, 1); px(c + 4, r, tipCol);
+      return [c + 5, r];
+    };
+    const [tipC, tipR] = inhale ? stick(9, 9) : stick(11, 12);     // 입에 물기 / 손에 들기
+    for (let i = 0; i < 3; i++) { const a = ((t / 1400 + i / 3) % 1); puff(tipC + Math.sin(t / 400 + i * 2) * .8 + a * 1.5, tipR - 1 - a * 9, .5 + a * 1.2, .45 * (1 - a)); }  // 끝에서 피어오르는 연기
+    if (cyc > 1100 && cyc < 2600) {                                // 후~ 내뿜기
+      const a = (cyc - 1100) / 1500;
+      for (let i = 0; i < 4; i++) { const b = Math.max(0, a - i * .12); if (b <= 0) continue; puff(10 + b * 9 + i * .6, 9 - b * 6 - i * .4, 1 + b * 2.4, .5 * (1 - b)); }
+    }
+  }
+}
 function roomView() {
   let cvs, g, W = 0, H = 0, dpr = 1, CW = 72, RH = 22, HW = 36, CH = 22, P = 3, RC = 10;
   let raf = 0, last = 0, cam = 0, people = {}, chats = [], offs = [], pane, inp, sendT = 0, beatT = 0, lastSent = "", chatAt = 0;
-  const me = { x: .5, y: .62, d: "down", moving: false, target: null };
+  const me = { x: .5, y: .62, d: "down", moving: false, target: null, act: null };
+  let actBox = null;
   const disp = new Map(), bubbles = new Map(), keys = new Set();
   const enterAt = DB.now();
   const R0 = 3;                                   // 회의실이 시작되는 행
@@ -958,9 +991,9 @@ function roomView() {
     const paneW = pane && !pane.classList.contains("closed") && !mobile ? 290 : 0;   // PC: 대화 기록 창만큼 비켜서
     RC = Math.max(5, Math.min(12, Math.floor((w - HW - paneW) / CW) - (paneW ? 1 : 2)));
   }
-  function myRow() { return { uid: DB.uid, name: myName, ch: myChar || DEF_CHAR, x: +me.x.toFixed(4), y: +me.y.toFixed(4), d: me.d, m: me.moving ? 1 : 0, t: DB.now() }; }
+  function myRow() { return { uid: DB.uid, name: myName, ch: myChar || DEF_CHAR, x: +me.x.toFixed(4), y: +me.y.toFixed(4), d: me.d, m: me.moving ? 1 : 0, t: DB.now(), a: me.act ? me.act.k : "", at: me.act ? me.act.t0 : 0 }; }
   function send(force) {
-    const row = myRow(), k = `${row.x},${row.y},${row.d},${row.m}`;
+    const row = myRow(), k = `${row.x},${row.y},${row.d},${row.m},${row.a},${row.at}`;
     if (!force && k === lastSent) return;
     lastSent = k; DB.set(`plaza/players/${DB.uid}`, row);
   }
@@ -970,6 +1003,13 @@ function roomView() {
     chatAt = now;
     DB.push("plaza/chat", { uid: DB.uid, name: myName, ch: myChar || DEF_CHAR, text, at: now });
   }
+  // 모션 시작/끝 (같은 버튼 다시 누르면 그만)
+  function act(k) {
+    if (me.act && me.act.k === k) me.act = null;
+    else { me.act = { k, t0: DB.now() }; me.d = "down"; me.target = null; }
+    send(true); renderActs();
+  }
+  function renderActs() { if (!actBox) return; actBox.querySelectorAll("button").forEach(b => b.classList.toggle("on", me.act?.k === b.dataset.act)); }
   // 말풍선 글줄 나누기
   function wrap(text, maxW) {
     const lines = []; let cur = "";
@@ -993,6 +1033,7 @@ function roomView() {
       me.y = Math.min(.97, Math.max(.1, me.y + vy / m * sp * dt / rm.h));
       me.d = Math.abs(vx) > Math.abs(vy) ? (vx > 0 ? "right" : "left") : (vy > 0 ? "down" : "up");
     }
+    if (me.act && (moving || DB.now() - me.act.t0 > ACT_DUR[me.act.k])) { me.act = null; renderActs(); send(true); }
     if (moving !== me.moving) { me.moving = moving; send(true); }
     if (now - sendT > 120) { sendT = now; send(false); }
     if (now - beatT > 15000) { beatT = now; send(true); }
@@ -1031,10 +1072,13 @@ function roomView() {
     }).sort((a, b) => a.y - b.y);
     for (const p of list) {
       const px = rm.x + p.x * rm.w, py = rm.y + p.y * rm.h;
-      const fr = dirFrames(validChar(p.ch) ? p.ch : DEF_CHAR)[["down", "up", "left", "right"].includes(p.d) ? p.d : "down"];
+      const ak = p.isMe ? me.act?.k : p.a, at0 = p.isMe ? me.act?.t0 : p.at;
+      const actT = ak && ACT_DUR[ak] && !p.mv ? DB.now() - (at0 || 0) : -1, acting = actT >= 0 && actT < ACT_DUR[ak];
+      const fr = dirFrames(validChar(p.ch) ? p.ch : DEF_CHAR)[acting ? "down" : ["down", "up", "left", "right"].includes(p.d) ? p.d : "down"];
       const f = p.mv ? 1 + Math.floor(now / 170) % 2 : 0, bob = p.mv && f === 1 ? -P : 0;
       g.fillStyle = "rgba(0,0,0,.12)"; g.beginPath(); g.ellipse(px, py, 7 * P, 2 * P, 0, 0, Math.PI * 2); g.fill();
       drawPixels(g, fr[f], px - 8 * P, py - 16 * P + bob, P, palOf(validChar(p.ch) ? p.ch : DEF_CHAR));
+      if (acting) drawAct(g, ak, actT, px - 8 * P, py - 16 * P, P);
       g.font = (p.isMe ? "bold " : "") + F(11); g.textAlign = "center";
       const nm = String(p.name || "").slice(0, 12), tw = g.measureText(nm).width + 8;
       g.fillStyle = p.isMe ? "#217346" : "rgba(255,255,255,.9)"; g.fillRect(px - tw / 2, py + 3, tw, 15);
@@ -1094,6 +1138,8 @@ function roomView() {
     if (e.target.tagName === "INPUT" || document.querySelector(".dlgbg")) return;
     if (e.key.startsWith("Arrow")) { keys.add(e.key); e.preventDefault(); }
     else if (e.key === "Enter") { e.preventDefault(); inp.focus(); }
+    else if (e.key === "1") act("drink");
+    else if (e.key === "2") act("smoke");
   };
   const onUp = e => keys.delete(e.key);
   const onBlur = () => keys.clear();
@@ -1105,6 +1151,10 @@ function roomView() {
       pane = document.createElement("div"); pane.className = "ppane" + (sheet.clientWidth < 900 ? " closed" : "");
       pane.innerHTML = `<div class="phead"><b>메모</b><span class="m">회의실 대화</span><button id="pclose">✕</button></div><div class="plog"></div>`;
       sheet.append(pane);
+      actBox = document.createElement("div"); actBox.className = "pacts";
+      actBox.innerHTML = `<button data-act="drink" title="단축키 1">음료 한 잔</button><button data-act="smoke" title="단축키 2">담배 한 대</button>`;
+      actBox.onclick = e => { const b = e.target.closest("[data-act]"); if (b) { act(b.dataset.act); b.blur(); } };
+      sheet.append(actBox);
       const tog = document.createElement("button"); tog.className = "ptog"; tog.innerHTML = `메모 <span id="logcnt">0</span>`;
       tog.onclick = () => pane.classList.toggle("closed"); sheet.append(tog);
       pane.querySelector("#pclose").onclick = () => pane.classList.add("closed");
@@ -1128,7 +1178,7 @@ function roomView() {
         for (const c of arr) if (c.at > enterAt - 2000 && !chats.some(o => o.k === c.k)) bubbles.set(c.uid, { text: c.text, until: performance.now() + 6000 });
         chats = arr; renderLog();
       }));
-      setStatus(TOUCH ? "바닥을 눌러 이동 · 위쪽 입력칸에 쓰고 전송" : "방향키 또는 바닥 클릭으로 이동 · 수식 입력줄에 입력 후 Enter (Enter 키로 입력칸 이동)");
+      setStatus(TOUCH ? "바닥을 눌러 이동 · 위쪽 입력칸에 쓰고 전송" : "방향키 또는 바닥 클릭으로 이동 · 수식 입력줄에 입력 후 Enter (Enter 키로 입력칸 이동) · 1 음료 · 2 담배");
       last = performance.now(); raf = requestAnimationFrame(loop);
     },
     unmount() {
